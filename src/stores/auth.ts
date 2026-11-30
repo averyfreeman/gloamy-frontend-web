@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { apiFetch, pair as pairRequest, UnauthorizedError } from '@/lib/api'
+import { getDaemonStatus, isDesktopApp, type DesktopRuntime } from '@/lib/desktop'
+import { isLocalUiForApi } from '@/lib/local-access'
 import { WebStore } from '@/lib/storage'
 
 const store = new WebStore('auth.json')
@@ -20,6 +22,8 @@ export const useAuthStore = defineStore('auth', () => {
   const baseUrl = ref<string>(DEFAULT_BASE_URL)
   const isLoaded = ref(false)
   const authState = ref<AuthState>('unknown')
+  const localAccess = ref(false)
+  const desktopRuntime = ref<DesktopRuntime | null>(null)
 
   const isAuthenticated = computed(() => authState.value === 'authenticated')
 
@@ -27,29 +31,80 @@ export const useAuthStore = defineStore('auth', () => {
     if (isLoaded.value)
       return
 
+    if (isDesktopApp) {
+      try {
+        desktopRuntime.value = await getDaemonStatus()
+        baseUrl.value = desktopRuntime.value.api_base_url ?? ''
+      }
+      catch (error) {
+        desktopRuntime.value = {
+          ready: false,
+          api_base_url: null,
+          desktop_managed: false,
+          error: error instanceof Error ? error.message : 'Unable to connect to the desktop daemon manager.',
+        }
+      }
+    }
+
     try {
       const storedToken = await store.get<string>(TOKEN_KEY)
       if (typeof storedToken === 'string' && storedToken.trim().length > 0)
         token.value = storedToken
 
-      const storedBaseUrl = await store.get<string>(BASE_URL_KEY)
-      if (typeof storedBaseUrl === 'string' && storedBaseUrl.trim().length > 0)
-        baseUrl.value = storedBaseUrl
+      if (!isDesktopApp) {
+        const storedBaseUrl = await store.get<string>(BASE_URL_KEY)
+        if (typeof storedBaseUrl === 'string' && storedBaseUrl.trim().length > 0)
+          baseUrl.value = storedBaseUrl
+      }
     }
     catch (error) {
       console.error('Failed to load auth state:', error)
     }
 
-    if (token.value)
-      await validateToken()
-    else
-      authState.value = 'unauthenticated'
+    await refreshAccess()
 
     isLoaded.value = true
   }
 
+  async function tryLocalAccess(): Promise<boolean> {
+    if (typeof window === 'undefined'
+      || !isLocalUiForApi(window.location.href, baseUrl.value, isDesktopApp)) {
+      return false
+    }
+
+    authState.value = 'checking'
+    try {
+      await apiFetch(baseUrl.value, '/api/status')
+      localAccess.value = true
+      authState.value = 'authenticated'
+      return true
+    }
+    catch (error) {
+      localAccess.value = false
+      authState.value = error instanceof UnauthorizedError ? 'unauthenticated' : 'unreachable'
+      return false
+    }
+  }
+
+  async function refreshAccess(): Promise<boolean> {
+    localAccess.value = false
+    if (token.value) {
+      const validToken = await validateToken()
+      if (validToken || authState.value === 'unreachable')
+        return validToken
+    }
+
+    if (await tryLocalAccess())
+      return true
+
+    if (authState.value !== 'unreachable')
+      authState.value = 'unauthenticated'
+    return false
+  }
+
   async function validateToken(): Promise<boolean> {
     if (!token.value) {
+      localAccess.value = false
       authState.value = 'unauthenticated'
       return false
     }
@@ -58,6 +113,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       await apiFetch(baseUrl.value, '/api/status', {}, token.value)
+      localAccess.value = false
       authState.value = 'authenticated'
       return true
     }
@@ -73,14 +129,19 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function setBaseUrl(value: string) {
+    if (isDesktopApp)
+      return
+
     const nextValue = value.trim() || DEFAULT_BASE_URL
     baseUrl.value = nextValue
+    localAccess.value = false
     await store.set(BASE_URL_KEY, nextValue)
     await store.save()
   }
 
   async function setToken(value: string) {
     token.value = value
+    localAccess.value = false
     await store.set(TOKEN_KEY, value)
     await store.save()
     const ok = await validateToken()
@@ -94,6 +155,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function clearToken() {
     token.value = null
+    localAccess.value = false
     await store.set(TOKEN_KEY, '')
     await store.save()
     authState.value = 'unauthenticated'
@@ -127,7 +189,11 @@ export const useAuthStore = defineStore('auth', () => {
     isLoaded,
     authState,
     isAuthenticated,
+    localAccess,
+    isDesktopApp,
+    desktopRuntime,
     load,
+    refreshAccess,
     validateToken,
     setBaseUrl,
     setToken,

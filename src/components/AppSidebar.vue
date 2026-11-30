@@ -4,7 +4,7 @@ import { ToolCaseIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { useUIStateStore } from '@/stores/uiState'
 import { useCoworkStore } from '@/stores/cowork'
@@ -13,6 +13,7 @@ const props = defineProps<{ mobileOpen: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const route = useRoute()
+const router = useRouter()
 const uiStore = useUIStateStore()
 const coworkStore = useCoworkStore()
 const { state } = storeToRefs(uiStore)
@@ -34,6 +35,7 @@ const navItems: Array<LeafNavItem | GroupNavItem> = [
   { hugeIcon: ToolCaseIcon, label: 'Tools', to: '/tools' },
   { icon: 'hugeicons:task-01', label: 'Scheduled', to: '/scheduled' },
   { icon: 'hugeicons:puzzle', label: 'Integrations', to: '/integrations' },
+  { icon: 'hugeicons:analytics-01', label: 'Cost Tracking', to: '/cost-tracking' },
   { icon: 'hugeicons:archive', label: 'Memory', to: '/memory' },
   { icon: 'hugeicons:sliders-horizontal', label: 'Configuration', to: '/configuration' },
   {
@@ -65,6 +67,16 @@ const isGroupNavItem = (item: LeafNavItem | GroupNavItem): item is GroupNavItem 
 const getNavItemKey = (item: LeafNavItem | GroupNavItem) => (isGroupNavItem(item) ? `group-${item.label}` : item.to)
 
 const historyItems = computed(() => coworkStore.sessions)
+
+function selectSession(sessionId: string) {
+  coworkStore.setSessionId(sessionId)
+  if (route.path !== '/cowork') {
+    router.push('/cowork')
+  }
+  if (isMobile.value) {
+    emit('close')
+  }
+}
 
 async function focusMobileCloseButton() {
   await nextTick()
@@ -199,14 +211,6 @@ defineExpose({ focusMobileCloseButton })
         class="flex items-center justify-between px-3 mb-2"
       >
         <span class="text-[14px] font-medium text-muted-foreground/80">History</span>
-        <div class="flex items-center gap-3 text-muted-foreground/70">
-          <button class="hover:text-foreground transition-colors" title="Filter">
-            <Icon icon="hugeicons:filter-horizontal" class="size-[15px]" />
-          </button>
-          <button class="hover:text-foreground transition-colors" title="New folder">
-            <Icon icon="hugeicons:folder-add" class="size-[15px]" />
-          </button>
-        </div>
       </div>
 
       <div class="flex flex-col gap-0.5">
@@ -224,7 +228,7 @@ defineExpose({ focusMobileCloseButton })
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/25'
           ]"
           :title="isCollapsed ? item.label : undefined"
-          @click="coworkStore.setSessionId(item.id)"
+          @click="selectSession(item.id)"
         >
           <Icon :icon="item.icon" class="size-4 shrink-0" />
           <span v-if="!isCollapsed" class="truncate">{{ item.label }}</span>
@@ -255,8 +259,6 @@ defineExpose({ focusMobileCloseButton })
 </template>
 
 <style scoped>
-@import url('https://fonts.cdnfonts.com/css/plumby');
-
 .sidebar-brand {
   font-family: 'Plumby', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }

@@ -41,3 +41,40 @@ export interface ModelStats {
   total_tokens: number;
   request_count: number;
 }
+
+export interface TokenTimelinePoint {
+  ts_ms: number;
+  tokens: number;
+}
+
+export interface CostConfigSummary {
+  enabled: boolean;
+  daily_limit_usd: number;
+  monthly_limit_usd: number;
+  warn_at_percent: number;
+  allow_override: boolean;
+}
+
+export interface ModelPricingOverride {
+  input: number;
+  output: number;
+}
+
+export interface ModelCatalogEntry {
+  provider: string;
+  id: string;
+  name: string;
+  released: string;
+  recommended: boolean;
+  aliases: string[];
+  input_price_per_million: number | null;
+  output_price_per_million: number | null;
+  sources: string[];
+  verified: string;
+}
+
+export interface ModelsPricingResponse {
+  cost_config: CostConfigSummary;
+  overrides: Record<string, ModelPricingOverride>;
+  models: ModelCatalogEntry[];
+}

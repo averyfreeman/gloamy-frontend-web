@@ -7,8 +7,8 @@ import DashboardPage from '@/pages/dashboard.vue'
 import DoctorPage from '@/pages/doctor.vue'
 import IntegrationsPage from '@/pages/integrations.vue'
 import LogsPage from '@/pages/logs.vue'
+import CostTrackingPage from '@/pages/cost-tracking.vue'
 import MemoryPage from '@/pages/memory.vue'
-import PlaceholderPage from '@/pages/placeholder.vue'
 import SettingsPage from '@/pages/settings.vue'
 import ToolsPage from '@/pages/tools.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -80,10 +80,10 @@ const routes = [
   {
     path: '/cost-tracking',
     name: 'cost-tracking',
-    component: PlaceholderPage,
+    component: CostTrackingPage,
     meta: {
       title: 'Cost Tracking',
-      description: 'Track token spend and billing per provider.',
+      description: 'Track token spend and model pricing per provider.',
     },
   },
   {
