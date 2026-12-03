@@ -655,22 +655,26 @@ onMounted(() => {
 
           </div>
 
-          <div class="space-y-1.5">
-            <span class="block text-[13px] text-muted-foreground mb-1.5">Task Action</span>
-            <div class="relative">
-              <select
-                v-model="formCommand"
-                class="w-full appearance-none rounded-xl border border-border/45 bg-background/90 pl-3.5 pr-8 py-2.5 text-[13px] font-medium transition-all duration-150 focus:border-primary/35 focus:outline-none focus:ring-2 focus:ring-primary/10 cursor-pointer text-foreground"
+          <div class="space-y-2">
+            <span class="block text-[13px] text-muted-foreground mb-1.5">Shell Command</span>
+            <input
+              v-model="formCommand"
+              type="text"
+              class="w-full rounded-xl border border-border/45 bg-background/90 px-3.5 py-2.5 font-mono text-[13px] transition-all duration-150 focus:border-primary/35 focus:outline-none focus:ring-2 focus:ring-primary/10 text-foreground"
+              placeholder="e.g. git fetch --all"
+            >
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              <button
+                v-for="preset in ['git fetch --all', 'python3 scripts/backup.py', 'python3 scripts/slide_builder.py', 'node scripts/cleanup.js']"
+                :key="preset"
+                type="button"
+                class="px-2.5 py-1 text-[11px] font-mono rounded-lg border border-border/45 bg-background/60 text-muted-foreground hover:text-foreground hover:border-border transition-colors"
+                @click="formCommand = preset"
               >
-                <option value="" disabled>Select an action...</option>
-                <option value="python3 scripts/slide_builder.py">Generate Slide Deck</option>
-                <option value="python3 scripts/backup.py">System Backup</option>
-                <option value="git fetch --all">Data Sync</option>
-                <option value="node scripts/cleanup.js">System Cleanup</option>
-              </select>
-              <Icon icon="hugeicons:arrow-down-01-sharp" class="absolute right-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+                {{ preset }}
+              </button>
             </div>
-            <p class="mt-1.5 text-[11px] text-muted-foreground">Select the predefined system action to run on this schedule.</p>
+            <p class="text-[11px] text-muted-foreground">Validated against <code class="font-mono">autonomy.allowed_commands</code> on the daemon.</p>
           </div>
 
           <p v-if="formError" class="text-[13px] text-destructive">

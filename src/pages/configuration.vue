@@ -248,6 +248,7 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref<string | null>(null)
 const saveSuccess = ref(false)
+const restartRequired = ref(false)
 const rawConfig = ref('')
 const originalConfig = ref('')
 const searchQuery = ref('')
@@ -607,13 +608,14 @@ async function saveConfig() {
   error.value = null
   saveSuccess.value = false
   try {
-    await auth.fetchWithAuth('/api/config', {
+    const res = await auth.fetchWithAuth<{ status?: string; restart_required?: boolean }>('/api/config', {
       method: 'PUT',
       headers: { 'Content-Type': 'text/plain' },
       body: rawConfig.value,
     })
     originalConfig.value = rawConfig.value
     saveSuccess.value = true
+    restartRequired.value = res?.restart_required === true
     externalChangeDetected.value = false
     setTimeout(() => {
       saveSuccess.value = false
@@ -739,6 +741,19 @@ onUnmounted(() => {
       </div>
 
       <div v-else class="h-full overflow-auto">
+        <!-- Restart notice banner -->
+        <div v-if="restartRequired" class="sticky top-0 z-10 px-6 py-2 bg-amber-500/10 border-b border-amber-500/20">
+          <div class="flex items-center justify-between gap-2 text-[13px] text-amber-600 dark:text-amber-400">
+            <div class="flex items-center gap-2">
+              <Icon icon="hugeicons:information-circle" class="size-4 shrink-0" />
+              <span>Configuration saved. Restart the daemon for provider or subsystem changes to take effect.</span>
+            </div>
+            <button class="text-[12px] underline hover:no-underline" @click="restartRequired = false">
+              Dismiss
+            </button>
+          </div>
+        </div>
+
         <!-- Error banner -->
         <div v-if="error" class="sticky top-0 z-10 px-6 py-2 border-b border-destructive/20">
           <div class="flex items-center gap-2 text-[13px] text-destructive">

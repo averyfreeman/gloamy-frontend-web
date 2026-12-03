@@ -15,7 +15,7 @@ const pageLabelMap: Record<string, string> = {
   dashboard: 'Runtime Overview',
   cowork: 'Cowork Session',
   tools: 'Tool Controls',
-  'cron-jobs': 'Cron Schedules',
+  scheduled: 'Cron Schedules',
   integrations: 'Integration Catalog',
   memory: 'Memory Records',
   configuration: 'System Config',

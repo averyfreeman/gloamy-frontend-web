@@ -29,6 +29,7 @@ interface ApiChatResponse {
 const auth = useAuthStore()
 const coworkStore = useCoworkStore()
 const messages = ref<Message[]>([])
+const copiedMessageId = ref<string | null>(null)
 const chatContainer = ref<HTMLElement | null>(null)
 const isSubmitting = ref(false)
 let messageCounter = 0
@@ -36,13 +37,17 @@ let stepCounter = 0
 
 async function loadConversationHistory() {
   const history = await coworkStore.loadSessionHistory(coworkStore.currentSessionId)
-  messages.value = history.map(msg => ({
-    id: nextMessageId(),
-    role: msg.role as 'user' | 'assistant',
-    content: msg.content,
-    status: 'ready',
-    collapsed: true,
-  }))
+  messages.value = history
+    .filter((msg): msg is { role: 'user' | 'assistant'; content: string } =>
+      msg.role === 'user' || msg.role === 'assistant',
+    )
+    .map(msg => ({
+      id: nextMessageId(),
+      role: msg.role,
+      content: msg.content,
+      status: 'ready',
+      collapsed: true,
+    }))
   await scrollToBottom()
 }
 
@@ -214,6 +219,19 @@ function toggleSteps(msg: Message) {
   msg.collapsed = !msg.collapsed
 }
 
+async function copyMessage(msg: Message) {
+  if (!msg.content) return
+  try {
+    await navigator.clipboard.writeText(msg.content)
+    copiedMessageId.value = msg.id
+    setTimeout(() => {
+      if (copiedMessageId.value === msg.id) copiedMessageId.value = null
+    }, 1500)
+  }
+  catch {
+  }
+}
+
 function formatElapsed(ms?: number): string {
   if (!ms || ms < 0) return ''
   const s = Math.max(1, Math.round(ms / 1000))
@@ -242,10 +260,6 @@ function formatElapsed(ms?: number): string {
         <div class="w-full mt-10">
           <div class="flex items-center justify-between mb-4 px-1">
             <h2 class="text-[14px] font-medium text-foreground/90">Saved prompts</h2>
-            <button class="flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground/90 transition-colors">
-              View all
-              <Icon icon="hugeicons:arrow-right-01-sharp" class="size-3" />
-            </button>
           </div>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -364,10 +378,15 @@ function formatElapsed(ms?: number): string {
                 {{ msg.content }}
               </div>
 
-              <div v-if="msg.status !== 'pending'" class="flex items-center gap-3 mt-1.5 text-muted-foreground/60">
-                <button class="hover:text-foreground/80 transition-colors"><Icon icon="hugeicons:copy-01" class="size-[16px]" /></button>
-                <button class="hover:text-foreground/80 transition-colors"><Icon icon="hugeicons:thumbs-up" class="size-[16px]" /></button>
-                <button class="hover:text-foreground/80 transition-colors"><Icon icon="hugeicons:thumbs-down" class="size-[16px]" /></button>
+              <div v-if="msg.status !== 'pending' && msg.content" class="flex items-center gap-3 mt-1.5 text-muted-foreground/60">
+                <button
+                  class="hover:text-foreground/80 transition-colors flex items-center gap-1 text-[12px]"
+                  title="Copy response"
+                  @click="copyMessage(msg)"
+                >
+                  <Icon :icon="copiedMessageId === msg.id ? 'hugeicons:tick-02' : 'hugeicons:copy-01'" class="size-[16px]" />
+                  <span v-if="copiedMessageId === msg.id">Copied</span>
+                </button>
               </div>
             </div>
           </div>

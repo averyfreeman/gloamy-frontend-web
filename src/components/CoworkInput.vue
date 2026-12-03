@@ -54,30 +54,16 @@ function submit() {
         />
         
         <!-- Action Bar -->
-        <div class="flex items-center justify-between mt-2">
-          <div class="flex items-center gap-4 text-[13px] text-muted-foreground font-medium">
-            <button class="hover:text-foreground transition-colors">
-              <Icon icon="hugeicons:add-01" class="size-4" />
-            </button>
-            <button class="flex items-center gap-1 hover:text-foreground transition-colors">
-              <Icon icon="hugeicons:hand-02" class="size-4 opacity-70" />
-              <Icon icon="hugeicons:arrow-down-01-sharp" class="size-3 opacity-50" />
-            </button>
-          </div>
-          
-          <div class="flex items-center gap-2 text-[13px] text-muted-foreground font-medium">
-            <button class="hover:text-foreground transition-colors">
-              <Icon icon="hugeicons:mic-01" class="size-4" />
-            </button>
-            <button
-              class="flex items-center justify-center transition-all duration-300 ml-1"
-              :class="!props.disabled && message.trim() ? 'text-foreground scale-100 hover:opacity-80' : 'text-muted-foreground/40 scale-95 cursor-not-allowed'"
-              :disabled="props.disabled || !message.trim()"
-              @click="submit"
-            >
-              <Icon icon="hugeicons:sent" class="size-4" />
-            </button>
-          </div>
+        <div class="flex items-center justify-end mt-2">
+          <button
+            class="flex items-center justify-center transition-all duration-300"
+            :class="!props.disabled && message.trim() ? 'text-foreground scale-100 hover:opacity-80' : 'text-muted-foreground/40 scale-95 cursor-not-allowed'"
+            :disabled="props.disabled || !message.trim()"
+            title="Send message"
+            @click="submit"
+          >
+            <Icon icon="hugeicons:sent" class="size-4" />
+          </button>
         </div>
       </div>
 
