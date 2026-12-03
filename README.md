@@ -2,7 +2,7 @@
 
 Gloamy Vue UI is the browser interface for the Gloamy daemon. It is maintained
 in its own repository. The standalone
-[Gloamy Desktop](https://github.com/averyfreeman/gloamy-fork-desktop-ui)
+[Gloamy Desktop](https://github.com/averyfreeman/gloamy-frontend-desktop)
 project pins this repository as a Git submodule and adds its desktop-specific
 bridge in the desktop build copy.
 
@@ -28,7 +28,7 @@ logic lives in the daemon; this app only renders and talks HTTP.
   The daemon listens on `http://127.0.0.1:42617` by default.
 
   The daemon can also run in Docker; see the backend repository's
-  [Docker deployment guide](https://github.com/averyfreeman/gloamy-app-server-oauth2/blob/main/docs/docker-deployment.md).
+  [Docker deployment guide](https://github.com/averyfreeman/gloamy-backend/blob/main/docs/docker-deployment.md).
 
 ## Development
 

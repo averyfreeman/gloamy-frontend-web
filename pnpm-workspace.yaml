@@ -2,7 +2,6 @@ packages:
   - '.'
 
 allowBuilds:
-  vue-demi: set this to true or false
   vue-demi@0.14.10: true
 
 minimumReleaseAgeExclude:
