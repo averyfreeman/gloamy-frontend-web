@@ -233,6 +233,7 @@ function connectSse() {
 
   sseClient = new SSEClient({
     path: '/api/events',
+    verifyGateway: auth.verifyStreamGateway,
     getBaseUrl: () => String(unref(auth.baseUrl) ?? '').trim(),
     getToken: () => {
       const token = unref(auth.token)

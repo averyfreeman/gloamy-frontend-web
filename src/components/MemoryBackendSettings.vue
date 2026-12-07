@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
+import DiscardChangesDialog from '@/components/DiscardChangesDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 
 interface MemorySettings {
@@ -12,6 +13,7 @@ interface MemorySettings {
 }
 
 const auth = useAuthStore()
+const discardDialog = ref<InstanceType<typeof DiscardChangesDialog>>()
 const path = '/api/settings/memory'
 const settings = ref<MemorySettings>()
 const draft = ref('')
@@ -21,7 +23,7 @@ const message = ref('')
 const dirty = computed(() => settings.value !== undefined && draft.value !== settings.value.configured_backend)
 
 onBeforeRouteLeave(() =>
-  !busy.value && (!dirty.value || window.confirm('Leave Memory and discard your unsaved settings?')),
+  !busy.value && (!dirty.value || (discardDialog.value?.ask() ?? false)),
 )
 
 function adopt(next: MemorySettings) {
@@ -75,6 +77,7 @@ async function save() {
 </script>
 
 <template>
+  <DiscardChangesDialog ref="discardDialog" description="Your Memory settings will be lost if you leave this page." />
   <details class="rounded-lg border border-border/60 p-3" @toggle="opened">
     <summary class="cursor-pointer font-medium">Memory backend settings</summary>
     <div class="mt-3 space-y-3">

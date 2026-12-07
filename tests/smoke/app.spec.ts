@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test'
 
+const openapi = { openapi: '3.1.0', info: { version: '0.4.0' } }
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/openapi.json', route => route.fulfill({ json: openapi }))
+})
+
 test('shows the pairing screen when no token is stored', async ({ page }) => {
   await page.route('**/health', route => route.fulfill({
     status: 200,
@@ -27,6 +33,7 @@ test('loads the authenticated application shell with daemon requests mocked', as
 
   await page.route('**/api/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname
+    if (pathname === '/api/openapi.json') return route.fallback()
     const body = pathname.endsWith('/status')
       ? {
           provider: 'test-provider',
@@ -72,6 +79,7 @@ test('opens Models from the old bookmark and navigates Settings on a narrow scre
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/openapi.json') return route.fallback()
     if (path === '/api/integrations') {
       return route.fulfill({ json: { integrations: [{ id: 'openai-api', connected: true }] } })
     }
@@ -101,6 +109,7 @@ test('opens one configuration section and searches across section names', async 
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/openapi.json') return route.fallback()
     const config = 'default_provider = "openai"\n[memory]\nbackend = "sqlite"\n[gateway]\nport = 42617\n'
     return route.fulfill({ json: path === '/api/config' ? { format: 'toml', content: config } : {} })
   })
@@ -113,10 +122,14 @@ test('opens one configuration section and searches across section names', async 
   await expect(page.getByRole('heading', { name: 'memory', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'gateway', exact: true })).toHaveCount(0)
   await page.getByLabel('Memory backend').selectOption('markdown')
-  page.once('dialog', dialog => dialog.dismiss())
   await page.getByRole('link', { name: 'Models', exact: true }).click()
+  const discard = page.getByRole('dialog', { name: 'Discard unsaved changes?' })
+  await discard.getByRole('button', { name: 'Keep editing' }).click()
   await expect(page).toHaveURL(/#\/configuration$/)
   await expect(page.getByLabel('Memory backend')).toHaveValue('markdown')
+  await page.getByRole('link', { name: 'Models', exact: true }).click()
+  await discard.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page).toHaveURL(/#\/settings\/models$/)
 })
 
 test('saves Memory settings through PATCH and reloads after a revision conflict', async ({ page }) => {
@@ -124,16 +137,22 @@ test('saves Memory settings through PATCH and reloads after a revision conflict'
     localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
+  let finishSave: () => void = () => {}
+  const pendingSave = new Promise<void>(resolve => finishSave = resolve)
+  let saveStarted = false
   let revision = 'first'
   let backend = 'sqlite'
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/**', async (route) => {
     const request = route.request()
+    if (new URL(request.url()).pathname === '/api/openapi.json') return route.fallback()
     if (new URL(request.url()).pathname !== '/api/settings/memory') {
       return route.fulfill({ json: [] })
     }
     if (request.method() === 'PATCH') {
       const value = request.postDataJSON() as { revision: string; backend: string }
       if (value.revision !== revision) return route.fulfill({ status: 409, json: { error: 'stale revision' } })
+      saveStarted = true
+      await pendingSave
       backend = value.backend
       revision = 'saved'
     }
@@ -157,6 +176,11 @@ test('saves Memory settings through PATCH and reloads after a revision conflict'
   await expect(page.getByLabel('Stored backend')).toHaveValue('sqlite')
   await page.getByLabel('Stored backend').selectOption('markdown')
   await page.getByRole('button', { name: 'Save backend' }).click()
+  await expect.poll(() => saveStarted).toBe(true)
+  await page.getByRole('link', { name: 'Models', exact: true }).click()
+  await expect(page).toHaveURL(/#\/settings\/memory$/)
+  await expect(page.getByRole('dialog', { name: 'Discard unsaved changes?' })).toHaveCount(0)
+  finishSave()
   await expect(page.getByText('Restart the daemon to apply the stored backend.')).toBeVisible()
 })
 
@@ -168,6 +192,7 @@ test('previews shared macOS skills inside a domain profile', async ({ page }) =>
   const profile = { id: 'finance', name: 'Finance', platform: 'any' }
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/openapi.json') return route.fallback()
     if (path === '/api/profiles') return route.fulfill({ json: { profiles: [profile] } })
     if (path === '/api/profiles/finance') {
       return route.fulfill({ json: {
@@ -204,6 +229,7 @@ test('starts a new domain conversation using the daemon-assigned thread', async 
   const thread = 'profiled-1d9a5cae-bb08-40fe-8449-d13cca74874b'
   await page.route('**/api/**', (route) => {
     const request = route.request()
+    if (new URL(request.url()).pathname === '/api/openapi.json') return route.fallback()
     const path = new URL(request.url()).pathname
     if (path === '/api/profiles') return route.fulfill({ json: { profiles: [profile] } })
     if (path === '/api/profiles/strategy-operations/conversations') {
@@ -246,6 +272,7 @@ test('the selectable profile list has nine domains and omits Office Assistant', 
   ].map(([id, name]) => ({ id, name, platform: 'any' }))
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/openapi.json') return route.fallback()
     if (path === '/api/profiles') return route.fulfill({ json: { profiles } })
     return route.fulfill({ json: {} })
   })
@@ -266,6 +293,7 @@ test('shows a portable profile example and reviewed skill guidance', async ({ pa
   const profile = { id: 'finance', name: 'Finance', platform: 'any' }
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/openapi.json') return route.fallback()
     if (path === '/api/profiles') return route.fulfill({ json: { profiles: [profile] } })
     if (path === '/api/profiles/finance') {
       return route.fulfill({ json: {
@@ -291,4 +319,60 @@ test('shows a portable profile example and reviewed skill guidance', async ({ pa
   await expect(page.getByText('Example: Draft a budget variance report.')).toBeVisible()
   await expect(page.getByText('Reconcile budget and actuals.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start new conversation with Finance' })).toBeVisible()
+})
+
+
+test('blocks credentials when the gateway API differs and reconnects to a compatible patch', async ({ page }) => {
+  let version = '0.3.9'
+  let credentialRequests = 0
+  await page.addInitScript(() => {
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+  })
+  await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
+  await page.route('**/api/**', (route) => {
+    const request = route.request()
+    if (new URL(request.url()).pathname === '/api/openapi.json')
+      return route.fulfill({ json: { ...openapi, info: { version } } })
+    if (request.headers().authorization)
+      credentialRequests++
+    return route.fulfill({ json: {} })
+  })
+
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('Gateway API 0.3.9')
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  expect(credentialRequests).toBe(0)
+
+  version = '0.4.9'
+  await page.getByRole('button', { name: 'Save URL' }).click()
+  await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible()
+  expect(credentialRequests).toBeGreaterThan(0)
+})
+
+test('desktop UI blocks an incompatible external daemon before asking for a pairing code', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__TAURI__ = {
+      core: {
+        invoke: async <T,>(command: string) => {
+          if (command !== 'get_daemon_status')
+            throw new Error(`Unexpected desktop command: ${command}`)
+          return {
+            ready: true, api_base_url: 'http://127.0.0.1:42617', desktop_managed: false,
+            gateway_version: '0.3.9', error: null,
+          } as T
+        },
+      },
+    }
+  })
+  await page.route('http://127.0.0.1:42617/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/openapi.json')
+      return route.fulfill({ json: { ...openapi, info: { version: '0.3.9' } }, headers: { 'access-control-allow-origin': '*' } })
+    return route.fulfill({ json: { paired: true }, headers: { 'access-control-allow-origin': '*' } })
+  })
+
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('Gateway API 0.3.9')
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Request one-time pairing code' })).toBeDisabled()
 })

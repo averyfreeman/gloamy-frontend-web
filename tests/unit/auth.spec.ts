@@ -18,11 +18,54 @@ describe('auth store', () => {
     localStorage.clear()
     setPageUrl('http://localhost:3000/')
     fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(Response.json({ openapi: '3.1.0', info: { version: '0.4.0' } }))
     vi.stubGlobal('fetch', fetchMock)
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('blocks stored credentials and pairing when the API minor is incompatible', async () => {
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    fetchMock.mockReset()
+    fetchMock.mockImplementation(async () => Response.json({ openapi: '3.1.0', info: { version: '0.3.9' } }))
+    const auth = await createAuthStore()
+
+    await auth.load()
+
+    expect(auth.authState).toBe('incompatible')
+    expect(auth.token).toBe('test-token')
+    await expect(auth.pair('123456')).rejects.toThrow('0.3.9')
+    expect(fetchMock.mock.calls.every(([url]) => String(url).endsWith('/api/openapi.json'))).toBe(true)
+    expect(fetchMock.mock.calls.every(([, options]) => !new Headers(options?.headers).has('Authorization'))).toBe(true)
+  })
+
+  it.each(['0.3.9', '1.4.0', 'bad-version', undefined])('blocks incompatible or malformed API version %s', async (version) => {
+    fetchMock.mockReset().mockResolvedValueOnce(Response.json({ openapi: '3.1.0', info: { version } }))
+    const auth = await createAuthStore()
+    await auth.load()
+    expect(auth.authState).toBe('incompatible')
+    expect(auth.compatibilityError).toContain('0.4.x')
+    await expect(auth.fetchWithAuth('/api/status')).rejects.toThrow('0.4.x')
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
+  it('recovers from a failed probe on a changed endpoint and accepts a different patch', async () => {
+    fetchMock.mockReset()
+      .mockRejectedValueOnce(new TypeError('Network unavailable'))
+      .mockResolvedValueOnce(Response.json({ openapi: '3.1.0', info: { version: '0.4.9' } }))
+      .mockResolvedValueOnce(Response.json({ status: 'ok' }))
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    const auth = await createAuthStore()
+    await auth.load()
+    expect(auth.authState).toBe('incompatible')
+    await auth.setBaseUrl('https://daemon.example')
+    expect(await auth.refreshAccess()).toBe(true)
+    expect(auth.compatibilityError).toBe('')
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/openapi.json', 'https://daemon.example/api/openapi.json', 'https://daemon.example/api/status',
+    ])
   })
 
   it('loads a stored token and validates it with the daemon', async () => {
@@ -35,7 +78,7 @@ describe('auth store', () => {
     expect(auth.isLoaded).toBe(true)
     expect(auth.isAuthenticated).toBe(true)
     expect(auth.authState).toBe('authenticated')
-    const [, options] = fetchMock.mock.calls[0]
+    const [, options] = fetchMock.mock.calls[1]
     expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer test-token')
   })
 
@@ -67,8 +110,8 @@ describe('auth store', () => {
     expect(auth.localAccess).toBe(true)
     expect(auth.token).toBeNull()
     expect(localStorage.getItem('gloamy:auth.json')).toBeNull()
-    expect(fetchMock).toHaveBeenCalledOnce()
-    const [, options] = fetchMock.mock.calls[0]
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const [, options] = fetchMock.mock.calls[1]
     expect(new Headers(options?.headers).has('Authorization')).toBe(false)
   })
 
@@ -80,7 +123,7 @@ describe('auth store', () => {
 
     expect(auth.authState).toBe('unauthenticated')
     expect(auth.localAccess).toBe(false)
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([expect.stringMatching(/\/api\/openapi\.json$/)])
   })
 
   it('falls back to local access when a saved token is rejected locally', async () => {
@@ -106,7 +149,7 @@ describe('auth store', () => {
 
     expect(auth.authState).toBe('unauthenticated')
     expect(auth.localAccess).toBe(false)
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([expect.stringMatching(/\/api\/openapi\.json$/)])
   })
 
   it('keeps host-owner settings tokens in memory and separate from employee tokens', async () => {
@@ -116,6 +159,8 @@ describe('auth store', () => {
       .mockResolvedValueOnce(new Response('{"models":[]}', { status: 200 }))
       .mockResolvedValueOnce(new Response('{"status":"ok"}', { status: 200 }))
     const auth = await createAuthStore()
+    setPageUrl('https://ui.example/')
+    await auth.load()
     auth.token = 'employee-token'
 
     await auth.exchangeOwnerCode('short-lived-code')
@@ -124,8 +169,8 @@ describe('auth store', () => {
 
     expect(auth.ownerToken).toBe('owner-secret')
     expect(JSON.parse(localStorage.getItem('gloamy:auth.json') ?? '{}')).toEqual({})
-    expect(new Headers(fetchMock.mock.calls[2]?.[1]?.headers).get('Authorization')).toBe('Bearer owner-secret')
-    expect(new Headers(fetchMock.mock.calls[3]?.[1]?.headers).get('Authorization')).toBe('Bearer employee-token')
+    expect(new Headers(fetchMock.mock.calls[3]?.[1]?.headers).get('Authorization')).toBe('Bearer owner-secret')
+    expect(new Headers(fetchMock.mock.calls[4]?.[1]?.headers).get('Authorization')).toBe('Bearer employee-token')
   })
 
   it('clears a rejected owner session without clearing the employee session', async () => {
@@ -134,6 +179,8 @@ describe('auth store', () => {
       .mockResolvedValueOnce(new Response('{"authenticated":true}', { status: 200 }))
       .mockResolvedValueOnce(new Response(null, { status: 401 }))
     const auth = await createAuthStore()
+    setPageUrl('https://ui.example/')
+    await auth.load()
     auth.token = 'employee-token'
 
     await auth.exchangeOwnerCode('short-lived-code')
@@ -149,6 +196,8 @@ describe('auth store', () => {
       .mockResolvedValueOnce(new Response('{"authenticated":true}', { status: 200 }))
       .mockResolvedValueOnce(new Response('{"logged_out":true}', { status: 200 }))
     const auth = await createAuthStore()
+    setPageUrl('https://ui.example/')
+    await auth.load()
     auth.token = 'employee-token'
 
     await auth.exchangeOwnerCode('short-lived-code')
@@ -156,6 +205,6 @@ describe('auth store', () => {
 
     expect(auth.ownerToken).toBeNull()
     expect(auth.token).toBe('employee-token')
-    expect(new Headers(fetchMock.mock.calls[2]?.[1]?.headers).get('Authorization')).toBe('Bearer owner-secret')
+    expect(new Headers(fetchMock.mock.calls[3]?.[1]?.headers).get('Authorization')).toBe('Bearer owner-secret')
   })
 })

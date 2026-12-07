@@ -96,3 +96,7 @@ The Memory page reads and updates the local daemon’s stored backend through th
 ## Office skill profiles
 
 Agent settings lists and previews the office profile. When the daemon confirms the reviewed packages are ready, the user can start a new profiled conversation. Chat displays the profile from the local session response.
+
+### Client release compatibility
+
+The web and desktop apps allow gateway API patch releases in the major and minor declared in `docs/openapi.json`. On connect or retry, the UI reads `GET /api/openapi.json` before sending any credentials. If the version cannot be verified, check the daemon address and the reverse proxy route for the OpenAPI document. The UI keeps the saved token so you can reconnect after correcting the gateway.

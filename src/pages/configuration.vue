@@ -2,11 +2,13 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Icon } from '@iconify/vue'
 import { onBeforeRouteLeave } from 'vue-router'
+import DiscardChangesDialog from '@/components/DiscardChangesDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 
 import { SCHEMA_FIELDS, sectionMeta, type ConfigEntry, type ConfigSection, type SchemaField } from '@/lib/config-schema'
 
 const auth = useAuthStore()
+const discardDialog = ref<InstanceType<typeof DiscardChangesDialog>>()
 const loading = ref(true)
 const saving = ref(false)
 const error = ref<string | null>(null)
@@ -29,7 +31,7 @@ const memoryBackendOptions = SCHEMA_FIELDS.memory?.find(field => field.key === '
 onBeforeRouteLeave(() => {
   if (saving.value) return false
   return !(hasChanges.value || editingValueCell.value)
-    || window.confirm('Leave Configuration and discard your unsaved edits?')
+    || (discardDialog.value?.ask() ?? false)
 })
 
 function cellId(entry: ConfigEntry): string {
@@ -389,6 +391,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <DiscardChangesDialog ref="discardDialog" description="Your Configuration edits will be lost if you leave this page." />
   <div class="h-full flex flex-col overflow-hidden bg-background text-[15px]">
     <!-- Header -->
     <div class="flex-shrink-0 px-6 pt-6 pb-4 border-b border-border/30">

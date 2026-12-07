@@ -16,6 +16,7 @@ export interface SSEClientOptions {
   reconnectDelay?: number
   maxReconnectDelay?: number
   autoReconnect?: boolean
+  verifyGateway?: () => Promise<void>
 }
 
 const DEFAULT_RECONNECT_DELAY = 1000
@@ -67,6 +68,7 @@ export class SSEClient {
   private readonly reconnectDelay: number
   private readonly maxReconnectDelay: number
   private readonly autoReconnect: boolean
+  private readonly verifyGateway?: () => Promise<void>
 
   constructor(options: SSEClientOptions = {}) {
     this.baseUrl = options.baseUrl ?? ''
@@ -77,13 +79,30 @@ export class SSEClient {
     this.reconnectDelay = options.reconnectDelay ?? DEFAULT_RECONNECT_DELAY
     this.maxReconnectDelay = options.maxReconnectDelay ?? MAX_RECONNECT_DELAY
     this.autoReconnect = options.autoReconnect ?? true
+    this.verifyGateway = options.verifyGateway
     this.currentDelay = this.reconnectDelay
   }
 
   connect(): void {
     this.intentionallyClosed = false
     this.clearReconnectTimer()
-    this.controller = new AbortController()
+    this.controller?.abort()
+    const controller = new AbortController()
+    this.controller = controller
+    void this.open(controller.signal)
+  }
+
+  private async open(signal: AbortSignal): Promise<void> {
+    try {
+      await this.verifyGateway?.()
+    }
+    catch (error) {
+      if (!signal.aborted)
+        this.onError?.(error instanceof Error ? error : new Error(String(error)))
+      return
+    }
+    if (signal.aborted)
+      return
 
     const baseUrl = this.getBaseUrl?.() ?? this.baseUrl
     const token = this.getToken?.() ?? this.token
@@ -99,7 +118,7 @@ export class SSEClient {
 
     fetch(url, {
       headers,
-      signal: this.controller.signal,
+      signal,
     })
       .then((response) => {
         if (!response.ok) {

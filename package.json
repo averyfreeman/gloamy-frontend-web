@@ -1,7 +1,7 @@
 {
   "name": "gloamy-web",
   "type": "module",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "packageManager": "pnpm@12.18.0",
   "scripts": {
@@ -11,7 +11,7 @@
     "lint": "oxlint src tests vite.config.ts vitest.config.ts playwright.config.ts eslint.config.js --vue-plugin && eslint 'src/**/*.vue'",
     "lint:fix": "oxlint src tests vite.config.ts vitest.config.ts playwright.config.ts eslint.config.js --vue-plugin --fix && eslint 'src/**/*.vue' --fix",
     "preview": "vite preview",
-    "test": "pnpm test:unit && pnpm build && pnpm test:smoke",
+    "test": "pnpm lint && pnpm test:unit && pnpm build && pnpm test:smoke",
     "test:smoke": "playwright test",
     "test:unit": "vitest run",
     "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.test.json"

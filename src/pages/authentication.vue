@@ -92,6 +92,7 @@ async function requestLocalPairingCode() {
   resetMessages()
   loading.value = true
   try {
+    await auth.checkBeforeCredentials()
     const nextCode = await requestPairingCode()
     code.value = nextCode
     recoveryCode.value = nextCode
@@ -205,6 +206,19 @@ const handleLogout = async () => {
                   {{ desktopError }}
                 </div>
 
+                <div v-if="auth.compatibilityError" role="alert" class="text-sm text-destructive">
+                  {{ auth.compatibilityError }}
+                </div>
+
+                <button
+                  v-if="isDesktop && (authState === 'incompatible' || authState === 'unreachable')"
+                  type="button"
+                  class="w-full rounded-xl border border-border px-3 py-2 text-sm"
+                  @click="auth.refreshAccess()"
+                >
+                  Retry connection
+                </button>
+
                 <div v-if="authState === 'unreachable' && !desktopError" class="text-sm text-red-500 font-bold text-center">
                   Daemon unreachable. Start the daemon and confirm the API base URL.
                 </div>
@@ -239,7 +253,7 @@ const handleLogout = async () => {
                 <button
                   v-if="isDesktop"
                   class="w-full h-10 border border-border hover:bg-muted/30 rounded-xl text-sm font-medium transition-all disabled:opacity-40"
-                  :disabled="loading"
+                  :disabled="loading || authState === 'incompatible' || authState === 'unreachable'"
                   @click="requestLocalPairingCode"
                 >
                   {{ t('desktop.requestPairingCode') }}
@@ -286,7 +300,7 @@ const handleLogout = async () => {
 
                 <button
                   class="w-full h-10 bg-foreground text-background rounded-xl text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-40 disabled:active:scale-100"
-                  :disabled="loading"
+                  :disabled="loading || authState === 'incompatible' || authState === 'unreachable'"
                   @click="handleAuthenticate"
                 >
                   <span v-if="!loading">Continue</span>

@@ -163,6 +163,7 @@ async function handleUserSubmit(text: string) {
 
   const sse = new SSEClient({
     path: '/api/events',
+    verifyGateway: auth.verifyStreamGateway,
     getBaseUrl: () => String(unref(auth.baseUrl) ?? '').trim(),
     getToken: () => {
       const t = unref(auth.token)

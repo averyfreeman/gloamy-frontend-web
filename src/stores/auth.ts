@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { apiFetch, pair as pairRequest, UnauthorizedError } from '@/lib/api'
 import { getDaemonStatus, isDesktopApp, type DesktopRuntime } from '@/lib/desktop'
+import { verifyGatewayApi } from '@/lib/gateway-compatibility'
 import { isLocalUiForApi } from '@/lib/local-access'
 import { WebStore } from '@/lib/storage'
 
@@ -15,7 +16,7 @@ const BASE_URL_KEY = 'api_base_url'
 // on another origin -- that origin must then allow this one via CORS.
 export const DEFAULT_BASE_URL = (import.meta.env.VITE_GLOAMY_API_BASE as string | undefined) ?? ''
 
-export type AuthState = 'unknown' | 'checking' | 'authenticated' | 'unauthenticated' | 'unreachable'
+export type AuthState = 'unknown' | 'checking' | 'authenticated' | 'unauthenticated' | 'unreachable' | 'incompatible'
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
@@ -28,26 +29,16 @@ export const useAuthStore = defineStore('auth', () => {
   const sharedSession = ref(false)
   const desktopRuntime = ref<DesktopRuntime | null>(null)
 
+  const compatibilityError = ref('')
+  let verifiedUrl: string | undefined
+  let endpointGeneration = 0
+  let probeGeneration = 0
+
   const isAuthenticated = computed(() => authState.value === 'authenticated')
 
   async function load() {
     if (isLoaded.value)
       return
-
-    if (isDesktopApp) {
-      try {
-        desktopRuntime.value = await getDaemonStatus()
-        baseUrl.value = desktopRuntime.value.api_base_url ?? ''
-      }
-      catch (error) {
-        desktopRuntime.value = {
-          ready: false,
-          api_base_url: null,
-          desktop_managed: false,
-          error: error instanceof Error ? error.message : 'Unable to connect to the desktop daemon manager.',
-        }
-      }
-    }
 
     try {
       const storedToken = await store.get<string>(TOKEN_KEY)
@@ -67,6 +58,97 @@ export const useAuthStore = defineStore('auth', () => {
     await refreshAccess()
 
     isLoaded.value = true
+  }
+
+  function updateEndpoint(next: string) {
+    if (next === baseUrl.value)
+      return
+    endpointGeneration++
+    verifiedUrl = undefined
+    ownerToken.value = null
+    localAccess.value = false
+    sharedSession.value = false
+    authState.value = 'checking'
+    baseUrl.value = next
+  }
+
+  async function checkCompatibility(): Promise<boolean> {
+    const probe = ++probeGeneration
+    verifiedUrl = undefined
+    compatibilityError.value = ''
+    authState.value = 'checking'
+
+    if (isDesktopApp) {
+      try {
+        const runtime = await getDaemonStatus()
+        if (probe !== probeGeneration) return false
+        desktopRuntime.value = runtime
+        updateEndpoint(desktopRuntime.value.api_base_url ?? '')
+      }
+      catch (error) {
+        if (probe !== probeGeneration) return false
+        desktopRuntime.value = {
+          ready: false,
+          api_base_url: null,
+          desktop_managed: false,
+          error: error instanceof Error ? error.message : 'Unable to connect to the desktop daemon manager.',
+        }
+      }
+    }
+
+    if (isDesktopApp && (!desktopRuntime.value?.ready || !desktopRuntime.value.api_base_url)) {
+      authState.value = 'unreachable'
+      return false
+    }
+
+    const endpoint = baseUrl.value
+    const generation = endpointGeneration
+    try {
+      await verifyGatewayApi(endpoint)
+      if (generation !== endpointGeneration || probe !== probeGeneration)
+        return false
+      verifiedUrl = endpoint
+      return true
+    }
+    catch (error) {
+      if (generation === endpointGeneration && probe === probeGeneration) {
+        authState.value = 'incompatible'
+        compatibilityError.value = error instanceof Error ? error.message : 'Could not verify the gateway API.'
+      }
+      return false
+    }
+  }
+
+  function requireCompatibleGateway() {
+    if (verifiedUrl !== baseUrl.value)
+      throw new Error(compatibilityError.value || 'Verify the gateway API before connecting.')
+  }
+
+  async function verifyStreamGateway() {
+    requireCompatibleGateway()
+    const endpoint = baseUrl.value
+    const generation = endpointGeneration
+    try {
+      await verifyGatewayApi(endpoint)
+    }
+    catch (error) {
+      if (generation === endpointGeneration) {
+        verifiedUrl = undefined
+        authState.value = 'incompatible'
+        compatibilityError.value = (error as Error).message
+      }
+      throw error
+    }
+    if (generation !== endpointGeneration)
+      throw new Error('The gateway address changed. Reconnect to resume the stream.')
+    requireCompatibleGateway()
+  }
+
+  async function checkBeforeCredentials() {
+    const previousState = authState.value
+    if (!await checkCompatibility())
+      throw new Error(compatibilityError.value || 'Could not verify the gateway API.')
+    authState.value = previousState === 'authenticated' ? 'authenticated' : 'unauthenticated'
   }
 
   async function tryLocalAccess(): Promise<boolean> {
@@ -91,6 +173,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function refreshAccess(): Promise<boolean> {
     localAccess.value = false
+    if (!await checkCompatibility())
+      return false
+
     if (token.value) {
       const validToken = await validateToken()
       if (validToken || authState.value === 'unreachable')
@@ -106,6 +191,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function validateToken(): Promise<boolean> {
+    requireCompatibleGateway()
     if (!token.value) {
       localAccess.value = false
       authState.value = 'unauthenticated'
@@ -137,13 +223,13 @@ export const useAuthStore = defineStore('auth', () => {
       return
 
     const nextValue = value.trim() || DEFAULT_BASE_URL
-    baseUrl.value = nextValue
-    localAccess.value = false
+    updateEndpoint(nextValue)
     await store.set(BASE_URL_KEY, nextValue)
     await store.save()
   }
 
-  async function setToken(value: string) {
+  async function saveToken(value: string) {
+    requireCompatibleGateway()
     token.value = value
     localAccess.value = false
     await store.set(TOKEN_KEY, value)
@@ -166,12 +252,22 @@ export const useAuthStore = defineStore('auth', () => {
     authState.value = 'unauthenticated'
   }
 
+  async function setToken(value: string) {
+    await checkBeforeCredentials()
+    await saveToken(value)
+  }
+
   async function pair(code: string) {
+    await checkBeforeCredentials()
+    const generation = endpointGeneration
     const response = await pairRequest(baseUrl.value, code)
-    await setToken(response.token)
+    if (generation !== endpointGeneration)
+      throw new Error('The gateway address changed during pairing. Retry on the current gateway.')
+    await saveToken(response.token)
   }
 
   async function exchangeOwnerCode(code: string) {
+    requireCompatibleGateway()
     const session = await apiFetch<{ access_token: string }>(baseUrl.value, '/api/auth/owner/exchange', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -196,6 +292,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (!current)
       return
     try {
+      requireCompatibleGateway()
       await apiFetch(baseUrl.value, '/api/auth/owner/logout', { method: 'POST' }, current)
     }
     finally {
@@ -204,6 +301,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function fetchWithOwnerAuth<T = unknown>(path: string, options: RequestInit = {}) {
+    requireCompatibleGateway()
     const current = ownerToken.value
     if (!current)
       throw new Error('Unlock host-owner settings before changing provider credentials.')
@@ -219,12 +317,14 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function logout() {
     if (sharedSession.value && token.value) {
+      requireCompatibleGateway()
       await apiFetch(baseUrl.value, '/api/auth/logout', { method: 'POST' }, token.value)
     }
     await clearToken()
   }
 
   async function fetchWithAuth<T = unknown>(path: string, options: RequestInit = {}) {
+    requireCompatibleGateway()
     try {
       return await apiFetch<T>(baseUrl.value, path, options, token.value)
     }
@@ -243,6 +343,9 @@ export const useAuthStore = defineStore('auth', () => {
     baseUrl,
     isLoaded,
     authState,
+    compatibilityError,
+    checkBeforeCredentials,
+    verifyStreamGateway,
     isAuthenticated,
     localAccess,
     sharedSession,
@@ -250,7 +353,6 @@ export const useAuthStore = defineStore('auth', () => {
     desktopRuntime,
     load,
     refreshAccess,
-    validateToken,
     setBaseUrl,
     setToken,
     clearToken,
