@@ -49,7 +49,8 @@ async function loadConversationHistory(threadId: string | null) {
   if (coworkStore.currentSessionId !== threadId)
     return
 
-  activeSkillProfile.value = history?.skill_profile?.name ?? history?.skill_profile?.id
+  activeSkillProfile.value = history?.skill_profile?.name
+    ?? (history?.skill_profile?.id === 'office-assistant' ? 'Office assistant (legacy)' : history?.skill_profile?.id)
   messages.value = (history?.messages ?? [])
     .filter((msg): msg is { role: 'user' | 'assistant'; content: string } =>
       msg.role === 'user' || msg.role === 'assistant',
@@ -257,7 +258,7 @@ function formatElapsed(ms?: number): string {
   <div class="h-full w-full flex flex-col bg-background font-sans relative">
     
     <div v-if="activeSkillProfile" class="mx-6 mt-3 text-sm text-muted-foreground">
-      Skill profile: {{ activeSkillProfile === 'office-assistant' ? 'Office assistant' : activeSkillProfile }}
+      Skill profile: {{ activeSkillProfile }}
     </div>
     <!-- Empty State (Landing Page) -->
     <div v-if="messages.length === 0" class="flex-1 flex flex-col items-center justify-center px-6 pb-32 select-none overflow-y-auto">

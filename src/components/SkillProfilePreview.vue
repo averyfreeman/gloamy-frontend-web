@@ -89,6 +89,10 @@ function opened(event: Event) {
     void loadProfiles()
   }
 }
+
+function readySkillCount(skills: ProfilePreview['skills']) {
+  return skills.filter(skill => skill.status === 'ready').length
+}
 </script>
 
 <template>
@@ -113,7 +117,7 @@ function opened(event: Event) {
         <p class="text-sm">
           <template v-if="!preview.host_supported">Requires a macOS daemon.</template>
           <template v-else-if="preview.ready && preview.platform === 'macos'">All required packages are staged.</template>
-          <template v-else-if="preview.ready">{{ preview.skills.length }} reviewed skills available from {{ preview.inventory_count }} indexed across these domains.</template>
+          <template v-else-if="preview.ready">{{ readySkillCount(preview.skills) }} reviewed skills available; {{ preview.inventory_count }} source skills indexed across these domains.</template>
           <template v-else>Stage the reviewed packages in the daemon’s workspace to make this profile ready.</template>
         </p>
         <p v-if="preview.domains" class="text-sm text-muted-foreground">Source domains: {{ preview.domains.join(', ') }}</p>

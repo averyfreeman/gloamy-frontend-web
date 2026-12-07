@@ -160,22 +160,27 @@ test('saves Memory settings through PATCH and reloads after a revision conflict'
   await expect(page.getByText('Restart the daemon to apply the stored backend.')).toBeVisible()
 })
 
-test('previews the office skill scope from the daemon', async ({ page }) => {
+test('previews shared macOS skills inside a domain profile', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
-  const profile = { id: 'office-assistant', name: 'Office assistant', platform: 'macos' }
+  const profile = { id: 'finance', name: 'Finance', platform: 'any' }
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/profiles') return route.fulfill({ json: { profiles: [profile] } })
-    if (path === '/api/profiles/office-assistant') {
+    if (path === '/api/profiles/finance') {
       return route.fulfill({ json: {
         ...profile,
         catalog_revision: 'reviewed-catalog',
         host_supported: true,
-        ready: false,
-        skills: [{ id: 'macos/automating-calendar', status: 'ready' }, { id: 'macos/automating-notes', status: 'missing' }],
+        ready: true,
+        inventory_count: 4,
+        skills: [
+          { id: 'finance/financial-analyst', status: 'ready', guidance: 'Reconcile actuals to plan.' },
+          { id: 'macos/automating-calendar', status: 'ready' },
+          { id: 'macos/automating-notes', status: 'missing' },
+        ],
       } })
     }
     return route.fulfill({ json: {} })
@@ -183,47 +188,74 @@ test('previews the office skill scope from the daemon', async ({ page }) => {
 
   await page.goto('/#/settings/agent')
   await page.getByText('Skill profiles', { exact: true }).click()
-  await page.getByRole('button', { name: 'Preview Office assistant' }).click()
+  await page.getByRole('button', { name: 'Preview Finance' }).click()
   await expect(page.getByRole('region', { name: 'Profile preview' })).toBeVisible()
   await expect(page.getByText('Matches catalog')).toBeVisible()
   await expect(page.getByText('Missing', { exact: true })).toBeVisible()
+  await expect(page.getByText('Reconcile actuals to plan.')).toBeVisible()
 })
 
-test('starts a new office conversation using the daemon-assigned thread', async ({ page }) => {
+test('starts a new domain conversation using the daemon-assigned thread', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
-  const profile = { id: 'office-assistant', name: 'Office assistant', platform: 'macos' }
+  const profile = { id: 'strategy-operations', name: 'Strategy Operations', platform: 'any' }
   const thread = 'profiled-1d9a5cae-bb08-40fe-8449-d13cca74874b'
   await page.route('**/api/**', (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
     if (path === '/api/profiles') return route.fulfill({ json: { profiles: [profile] } })
-    if (path === '/api/profiles/office-assistant/conversations') {
+    if (path === '/api/profiles/strategy-operations/conversations') {
       expect(request.method()).toBe('POST')
       return route.fulfill({ status: 201, json: { thread_id: thread } })
     }
-    if (path === '/api/profiles/office-assistant') {
+    if (path === '/api/profiles/strategy-operations') {
       return route.fulfill({ json: {
         ...profile, catalog_revision: 'reviewed-catalog', host_supported: true, ready: true,
-        skills: [{ id: 'macos/automating-calendar', status: 'ready' }],
+        skills: [{ id: 'business-growth/competitive-teardown', status: 'ready', guidance: 'Compare offers.' }],
       } })
     }
     if (path === `/api/session/${thread}`) {
       return route.fulfill({ json: {
         thread_id: thread, messages: [],
-        skill_profile: { id: profile.id, catalog_revision: 'reviewed-catalog' },
+        skill_profile: { id: profile.id, name: profile.name, catalog_revision: 'reviewed-catalog' },
       } })
     }
     return route.fulfill({ json: { history: [], messages: [] } })
   })
   await page.goto('/#/settings/agent')
   await page.getByText('Skill profiles', { exact: true }).click()
-  await page.getByRole('button', { name: 'Preview Office assistant' }).click()
-  await page.getByRole('button', { name: 'Start new conversation with Office assistant' }).click()
+  await page.getByRole('button', { name: 'Preview Strategy Operations' }).click()
+  await page.getByRole('button', { name: 'Start new conversation with Strategy Operations' }).click()
   await expect(page).toHaveURL(new RegExp(`thread=${thread}$`))
-  await expect(page.getByText('Skill profile: Office assistant')).toBeVisible()
+  await expect(page.getByText('Skill profile: Strategy Operations')).toBeVisible()
+})
+
+test('the selectable profile list has nine domains and omits Office Assistant', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+  })
+  await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
+  const profiles = [
+    ['strategy-operations', 'Strategy Operations'], ['finance', 'Finance'],
+    ['people-productivity', 'People Productivity'], ['product-delivery', 'Product Delivery'],
+    ['engineering-analytics', 'Engineering Analytics'], ['research-industry', 'Research Industry'],
+    ['marketing-sales', 'Marketing Sales'], ['legal-quality', 'Legal Quality'],
+    ['documents-presentation', 'Documents Presentation'],
+  ].map(([id, name]) => ({ id, name, platform: 'any' }))
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/profiles') return route.fulfill({ json: { profiles } })
+    return route.fulfill({ json: {} })
+  })
+
+  await page.goto('/#/settings/agent')
+  await page.getByText('Skill profiles', { exact: true }).click()
+  for (const profile of profiles) {
+    await expect(page.getByRole('button', { name: `Preview ${profile.name}` })).toBeVisible()
+  }
+  await expect(page.getByRole('button', { name: /Office Assistant/ })).toHaveCount(0)
 })
 
 test('shows a portable profile example and reviewed skill guidance', async ({ page }) => {
@@ -255,7 +287,7 @@ test('shows a portable profile example and reviewed skill guidance', async ({ pa
   await page.goto('/#/settings/agent')
   await page.getByText('Skill profiles', { exact: true }).click()
   await page.getByRole('button', { name: 'Preview Finance' }).click()
-  await expect(page.getByText('2 reviewed skills available from 4 indexed across these domains.')).toBeVisible()
+  await expect(page.getByText('2 reviewed skills available; 4 source skills indexed across these domains.')).toBeVisible()
   await expect(page.getByText('Example: Draft a budget variance report.')).toBeVisible()
   await expect(page.getByText('Reconcile budget and actuals.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start new conversation with Finance' })).toBeVisible()
