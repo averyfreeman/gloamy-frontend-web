@@ -4,6 +4,7 @@ import { Icon } from '@iconify/vue'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { integrationSetupRegistry } from '@/components/integrations/setupRegistry'
 import IntegrationCard from '@/components/integrations/IntegrationCard.vue'
+import OpenAiApiKeySetupDialog from '@/components/integrations/OpenAiApiKeySetupDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 
 type Integration = IntegrationCatalogEntry
@@ -135,6 +136,8 @@ function integrationCardName(integration: Integration): string {
 }
 
 function isSetupInteractive(integration: Integration): boolean {
+  if (integration.id === 'openai-api')
+    return auth.sharedSession
   if (!integration.id || !integration.setup_capability)
     return false
 
@@ -145,12 +148,16 @@ function isSetupInteractive(integration: Integration): boolean {
 function cardStatus(integration: Integration): Integration['status'] {
   if (integration.id === 'openai-codex')
     return integration.connected ? 'Active' : 'Available'
+  if (integration.id === 'openai-api')
+    return integration.connected ? 'Active' : 'Available'
   return integration.status
 }
 
 function cardStatusLabel(integration: Integration): string {
   if (integration.id === 'openai-codex')
     return integration.connected ? 'Connected' : 'Available'
+  if (integration.id === 'openai-api')
+    return integration.connected ? 'Key configured' : 'Configure key'
   return statusLabel(integration.status)
 }
 
@@ -297,9 +304,12 @@ async function fetchIntegrations(showLoading = true) {
 
   error.value = null
 
+  const skillsRequest = auth.sharedSession
+    ? Promise.resolve([] as SkillCatalogEntry[])
+    : auth.fetchWithAuth<SkillCatalogEntry[] | { skills?: SkillCatalogEntry[] }>('/api/skills')
   const [integrationsResult, skillsResult] = await Promise.allSettled([
     auth.fetchWithAuth<Integration[] | { integrations?: Integration[] }>('/api/integrations'),
-    auth.fetchWithAuth<SkillCatalogEntry[] | { skills?: SkillCatalogEntry[] }>('/api/skills'),
+    skillsRequest,
   ])
 
   const nextEntries: Integration[] = []
@@ -411,9 +421,16 @@ onMounted(() => {
       </template>
     </div>
 
+    <OpenAiApiKeySetupDialog
+      v-if="auth.sharedSession && selectedSetupIntegration?.id === 'openai-api'"
+      :open="Boolean(selectedSetupIntegration)"
+      :connected="Boolean(selectedSetupIntegration.connected)"
+      @close="closeIntegrationSetup"
+      @connected="refreshConnectedStatus"
+    />
     <component
       :is="selectedSetupRegistration.component"
-      v-if="selectedSetupRegistration && selectedSetupIntegration"
+      v-else-if="selectedSetupRegistration && selectedSetupIntegration"
       :open="Boolean(selectedSetupIntegration)"
       :connected="Boolean(selectedSetupIntegration.connected)"
       @close="closeIntegrationSetup"

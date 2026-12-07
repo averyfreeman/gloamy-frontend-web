@@ -49,6 +49,9 @@ const auth = useAuthStore()
 const dialogElement = ref<HTMLDialogElement | null>(null)
 const titleElement = ref<HTMLElement | null>(null)
 const connected = ref(props.connected)
+const ownerCode = ref('')
+const ownerError = ref('')
+const unlockingOwner = ref(false)
 const flowStatus = ref<DialogFlowStatus>('idle')
 const flowId = ref<string | null>(null)
 const verificationUri = ref<string | null>(null)
@@ -68,6 +71,7 @@ const useAsDefault = ref(false)
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 let pollRequestController: AbortController | null = null
 let modelRequestController: AbortController | null = null
+let ownerCleanupPromise: Promise<void> | null = null
 
 const safeVerificationHref = computed(() => {
   if (!verificationUri.value)
@@ -91,10 +95,17 @@ const canApplyModel = computed(() => Boolean(
   && !savingModel.value
   && (!mustChooseDefault.value || useAsDefault.value),
 ))
+const ownerAccessRequired = computed(() => auth.sharedSession && !auth.ownerToken)
+
+function codexFetch<T = unknown>(path: string, options: RequestInit = {}) {
+  return auth.sharedSession
+    ? auth.fetchWithOwnerAuth<T>(path, options)
+    : auth.fetchWithAuth<T>(path, options)
+}
 
 watch(() => props.connected, (value) => {
   connected.value = value
-  if (value && props.open)
+  if (value && props.open && !ownerAccessRequired.value)
     void fetchModels()
 })
 
@@ -108,8 +119,7 @@ watch(() => props.open, (isOpen) => {
     abortDialogRequests()
     const id = flowId.value
     flowId.value = null
-    if (id)
-      void cancelAuthorization(id)
+    void finishOwnerSettings(id)
   }
 }, { immediate: true })
 
@@ -186,8 +196,28 @@ async function openDialog() {
   await nextTick()
   titleElement.value?.focus()
 
-  if (connected.value)
+  if (connected.value && !ownerAccessRequired.value)
     await fetchModels()
+}
+
+async function unlockOwnerSettings() {
+  if (unlockingOwner.value)
+    return
+  unlockingOwner.value = true
+  ownerError.value = ''
+  try {
+    await auth.exchangeOwnerCode(ownerCode.value)
+    ownerCode.value = ''
+    if (connected.value)
+      await fetchModels()
+  }
+  catch {
+    ownerError.value = 'Owner code was rejected or expired. Run `gloamyd --config-dir <DAEMON_CONFIG_DIR> owner-code` on the host with the shared daemon config and try the new code.'
+  }
+  finally {
+    unlockingOwner.value = false
+    restoreDialogFocus()
+  }
 }
 
 function applyAuthorizationFlow(flow: AuthorizationFlow) {
@@ -224,7 +254,7 @@ async function startAuthorization() {
   verificationCode.value = null
   expiresAt.value = null
   try {
-    const flow = await auth.fetchWithAuth<AuthorizationFlow>('/api/integrations/openai-codex/oauth', {
+    const flow = await codexFetch<AuthorizationFlow>('/api/integrations/openai-codex/oauth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
@@ -257,7 +287,7 @@ async function inspectAuthorization() {
   const controller = new AbortController()
   pollRequestController = controller
   try {
-    const flow = await auth.fetchWithAuth<AuthorizationFlow>(
+    const flow = await codexFetch<AuthorizationFlow>(
       `/api/integrations/openai-codex/oauth/${encodeURIComponent(id)}`,
       { signal: controller.signal },
     )
@@ -280,7 +310,7 @@ async function inspectAuthorization() {
 
 async function cancelAuthorization(id: string) {
   try {
-    return await auth.fetchWithAuth<AuthorizationFlow>(`/api/integrations/openai-codex/oauth/${encodeURIComponent(id)}`, {
+    return await codexFetch<AuthorizationFlow>(`/api/integrations/openai-codex/oauth/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     })
   }
@@ -288,6 +318,25 @@ async function cancelAuthorization(id: string) {
     // The caller must not claim cancellation when the daemon cannot be reached.
     return null
   }
+}
+
+function finishOwnerSettings(id: string | null): Promise<void> {
+  if (ownerCleanupPromise)
+    return ownerCleanupPromise
+
+  ownerCleanupPromise = (async () => {
+    if (id)
+      await cancelAuthorization(id)
+    try {
+      await auth.logoutOwner()
+    }
+    catch {
+      // The store clears the in-memory token even if revocation cannot reach the daemon.
+    }
+  })().finally(() => {
+    ownerCleanupPromise = null
+  })
+  return ownerCleanupPromise
 }
 
 async function cancelAuthorizationFromDialog() {
@@ -320,8 +369,7 @@ function closeSetup() {
   abortDialogRequests()
   const id = flowId.value
   flowId.value = null
-  if (id)
-    void cancelAuthorization(id)
+  void finishOwnerSettings(id)
   closeNativeDialog()
   emit('close')
 }
@@ -360,7 +408,7 @@ async function fetchModels() {
   const controller = new AbortController()
   modelRequestController = controller
   try {
-    const response = await auth.fetchWithAuth<CodexModelsResponse>(
+    const response = await codexFetch<CodexModelsResponse>(
       '/api/integrations/openai-codex/models',
       { signal: controller.signal },
     )
@@ -398,7 +446,7 @@ async function applySelectedModel() {
   savingModel.value = true
   modelError.value = ''
   try {
-    const response = await auth.fetchWithAuth<ApplyModelResponse>('/api/integrations/openai-codex/model', {
+    const response = await codexFetch<ApplyModelResponse>('/api/integrations/openai-codex/model', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -444,8 +492,7 @@ onBeforeUnmount(() => {
   abortDialogRequests()
   const id = flowId.value
   flowId.value = null
-  if (id)
-    void cancelAuthorization(id)
+  void finishOwnerSettings(id)
 })
 </script>
 
@@ -489,7 +536,40 @@ onBeforeUnmount(() => {
         ChatGPT account connected.
       </p>
 
-      <section v-if="!connected" aria-live="polite" class="space-y-4">
+      <section v-if="ownerAccessRequired" aria-labelledby="owner-settings-title" class="space-y-4">
+        <div class="rounded-xl border border-border/60 bg-card/30 p-4">
+          <h3 id="owner-settings-title" class="text-sm font-semibold">
+            Unlock host-owner settings
+          </h3>
+          <p class="mt-2 text-sm text-muted-foreground">
+            Employee sessions cannot change daemon credentials. On the daemon host, run
+            <code class="rounded bg-background px-1 py-0.5 font-mono">gloamyd --config-dir &lt;DAEMON_CONFIG_DIR&gt; owner-code</code>
+            with the shared daemon's config directory, then paste the short-lived code here. Omit <code>--config-dir</code> for the default directory.
+          </p>
+          <label for="gloamy-owner-code" class="mb-1.5 mt-4 block text-sm font-medium">Owner code</label>
+          <input
+            id="gloamy-owner-code"
+            v-model="ownerCode"
+            type="text"
+            autocomplete="one-time-code"
+            spellcheck="false"
+            class="w-full rounded-xl border border-border bg-background px-3 py-2.5 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+          <p v-if="ownerError" role="alert" class="mt-2 text-sm text-destructive">
+            {{ ownerError }}
+          </p>
+          <button
+            type="button"
+            :disabled="unlockingOwner || !ownerCode.trim()"
+            class="mt-3 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            @click="unlockOwnerSettings"
+          >
+            {{ unlockingOwner ? 'Unlocking…' : 'Unlock settings' }}
+          </button>
+        </div>
+      </section>
+
+      <section v-else-if="!connected" aria-live="polite" class="space-y-4">
         <div v-if="flowStatus === 'pending'" class="space-y-4 rounded-xl border border-border/60 bg-card/30 p-4">
           <div class="flex items-center gap-2 text-sm font-medium">
             <span class="size-2 animate-pulse rounded-full bg-sky-500" />

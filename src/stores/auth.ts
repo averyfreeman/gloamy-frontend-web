@@ -19,6 +19,8 @@ export type AuthState = 'unknown' | 'checking' | 'authenticated' | 'unauthentica
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
+  // Host-owner settings tokens stay in memory and are never written beside an employee token.
+  const ownerToken = ref<string | null>(null)
   const baseUrl = ref<string>(DEFAULT_BASE_URL)
   const isLoaded = ref(false)
   const authState = ref<AuthState>('unknown')
@@ -169,6 +171,52 @@ export const useAuthStore = defineStore('auth', () => {
     await setToken(response.token)
   }
 
+  async function exchangeOwnerCode(code: string) {
+    const session = await apiFetch<{ access_token: string }>(baseUrl.value, '/api/auth/owner/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: code.trim() }),
+    })
+    ownerToken.value = session.access_token
+    try {
+      await apiFetch(baseUrl.value, '/api/auth/owner/session', {}, ownerToken.value)
+    }
+    catch (error) {
+      ownerToken.value = null
+      throw error
+    }
+  }
+
+  function clearOwnerSession() {
+    ownerToken.value = null
+  }
+
+  async function logoutOwner() {
+    const current = ownerToken.value
+    if (!current)
+      return
+    try {
+      await apiFetch(baseUrl.value, '/api/auth/owner/logout', { method: 'POST' }, current)
+    }
+    finally {
+      clearOwnerSession()
+    }
+  }
+
+  async function fetchWithOwnerAuth<T = unknown>(path: string, options: RequestInit = {}) {
+    const current = ownerToken.value
+    if (!current)
+      throw new Error('Unlock host-owner settings before changing provider credentials.')
+    try {
+      return await apiFetch<T>(baseUrl.value, path, options, current)
+    }
+    catch (error) {
+      if (error instanceof UnauthorizedError)
+        clearOwnerSession()
+      throw error
+    }
+  }
+
   async function logout() {
     if (sharedSession.value && token.value) {
       await apiFetch(baseUrl.value, '/api/auth/logout', { method: 'POST' }, token.value)
@@ -191,6 +239,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   return {
     token,
+    ownerToken,
     baseUrl,
     isLoaded,
     authState,
@@ -206,7 +255,11 @@ export const useAuthStore = defineStore('auth', () => {
     setToken,
     clearToken,
     pair,
+    exchangeOwnerCode,
+    clearOwnerSession,
+    logoutOwner,
     logout,
     fetchWithAuth,
+    fetchWithOwnerAuth,
   }
 })

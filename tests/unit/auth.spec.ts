@@ -108,4 +108,54 @@ describe('auth store', () => {
     expect(auth.localAccess).toBe(false)
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('keeps host-owner settings tokens in memory and separate from employee tokens', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('{"access_token":"owner-secret"}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"authenticated":true}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"models":[]}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"status":"ok"}', { status: 200 }))
+    const auth = await createAuthStore()
+    auth.token = 'employee-token'
+
+    await auth.exchangeOwnerCode('short-lived-code')
+    await auth.fetchWithOwnerAuth('/api/integrations/openai-codex/models')
+    await auth.fetchWithAuth('/api/status')
+
+    expect(auth.ownerToken).toBe('owner-secret')
+    expect(JSON.parse(localStorage.getItem('gloamy:auth.json') ?? '{}')).toEqual({})
+    expect(new Headers(fetchMock.mock.calls[2]?.[1]?.headers).get('Authorization')).toBe('Bearer owner-secret')
+    expect(new Headers(fetchMock.mock.calls[3]?.[1]?.headers).get('Authorization')).toBe('Bearer employee-token')
+  })
+
+  it('clears a rejected owner session without clearing the employee session', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('{"access_token":"owner-secret"}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"authenticated":true}', { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    const auth = await createAuthStore()
+    auth.token = 'employee-token'
+
+    await auth.exchangeOwnerCode('short-lived-code')
+    await expect(auth.fetchWithOwnerAuth('/api/integrations/openai-codex/models')).rejects.toThrow('Unauthorized')
+
+    expect(auth.ownerToken).toBeNull()
+    expect(auth.token).toBe('employee-token')
+  })
+
+  it('revokes only the owner session when host settings close', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('{"access_token":"owner-secret"}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"authenticated":true}', { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"logged_out":true}', { status: 200 }))
+    const auth = await createAuthStore()
+    auth.token = 'employee-token'
+
+    await auth.exchangeOwnerCode('short-lived-code')
+    await auth.logoutOwner()
+
+    expect(auth.ownerToken).toBeNull()
+    expect(auth.token).toBe('employee-token')
+    expect(new Headers(fetchMock.mock.calls[2]?.[1]?.headers).get('Authorization')).toBe('Bearer owner-secret')
+  })
 })

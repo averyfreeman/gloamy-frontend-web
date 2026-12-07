@@ -1,7 +1,7 @@
 # Gloamy Web UI — OpenAPI Consumer & Parity Spec (`docs/openapi.json`)
 
 - **Spec File:** [`docs/openapi.json`](./openapi.json)
-- **Parity:** **17 / 22** backend operations wired in `gloamy-frontend-web` (5 missing)
+- **Parity:** The table tracks the initial 22-operation baseline; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
 
 ## Client-Perspective Relationship Diagram
 
@@ -68,3 +68,20 @@ flowchart LR
 | `GET /health` | **implemented** | `src/pages/authentication.vue` |
 | `POST /pair` | **implemented** | `src/lib/api.ts`, `src/lib/config-schema.ts`, `src/pages/authentication.vue`, `src/stores/auth.ts` |
 | `GET /ws/chat` | **missing** | _not wired_ |
+
+## Shared owner settings
+
+Shared API-key and ChatGPT setup use the same OpenAPI document as the thin CLI. The host issues a one-time owner code through `gloamyd owner-code`; the web app exchanges it for a 15-minute token held in memory and revokes it when the settings dialog closes. The employee session remains separate and continues to authorize chat and the filtered integration catalog.
+
+| Endpoint | Status | Web module |
+| :--- | :--- | :--- |
+| `POST /api/auth/owner/exchange` | **implemented** | `src/stores/auth.ts`, OpenAI setup dialogs |
+| `GET /api/auth/owner/session` | **implemented** | `src/stores/auth.ts` |
+| `POST /api/auth/owner/logout` | **implemented** | OpenAI setup dialog teardown |
+| `GET /api/integrations/openai-api/credential` | **implemented** | `src/components/integrations/OpenAiApiKeySetupDialog.vue` |
+| `PUT /api/integrations/openai-api/credential` | **implemented** | `src/components/integrations/OpenAiApiKeySetupDialog.vue` |
+| `DELETE /api/integrations/openai-api/credential` | **implemented** | `src/components/integrations/OpenAiApiKeySetupDialog.vue` |
+| `POST /api/integrations/openai-codex/oauth` | **implemented** | `src/components/integrations/CodexSetupDialog.vue` |
+| `GET`, `DELETE /api/integrations/openai-codex/oauth/{id}` | **implemented** | `src/components/integrations/CodexSetupDialog.vue` |
+| `GET /api/integrations/openai-codex/models` | **implemented** | `src/components/integrations/CodexSetupDialog.vue` |
+| `POST /api/integrations/openai-codex/model` | **implemented** | `src/components/integrations/CodexSetupDialog.vue` |
