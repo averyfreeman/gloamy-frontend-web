@@ -13,7 +13,7 @@ interface ProfilePreview extends Profile {
   catalog_revision: string
   host_supported: boolean
   ready: boolean
-  skills: { id: string; status: 'ready' | 'missing' | 'invalid' | 'changed' }[]
+  skills: { id: string; optional?: boolean; status: 'ready' | 'missing' | 'invalid' | 'changed' | 'app_missing' }[]
 }
 
 const auth = useAuthStore()
@@ -27,6 +27,7 @@ const labels: Record<ProfilePreview['skills'][number]['status'], string> = {
   missing: 'Missing',
   invalid: 'Invalid package',
   changed: 'Differs from reviewed package',
+  app_missing: 'App not installed',
 }
 
 async function loadProfiles() {
@@ -113,7 +114,7 @@ function opened(event: Event) {
         </p>
         <ul class="divide-y rounded-lg border">
           <li v-for="skill in preview.skills" :key="skill.id" class="flex flex-wrap justify-between gap-2 p-3 text-sm">
-            <span>{{ skill.id }}</span>
+            <span>{{ skill.id }}<span v-if="skill.optional" class="ml-2 text-muted-foreground">(optional)</span></span>
             <span class="text-muted-foreground">{{ labels[skill.status] }}</span>
           </li>
         </ul>
