@@ -28,7 +28,7 @@ const routes = [
     name: 'cowork',
     component: CoworkPage,
     meta: {
-      title: 'Cowork',
+      title: 'Chat',
       description: 'Chat with the desktop agent from a dedicated workspace.',
     },
   },
@@ -142,6 +142,10 @@ router.beforeEach(async (to) => {
 
   if (!auth.isAuthenticated && !isAuthRoute) {
     return { path: '/authentication', query: { redirect: to.fullPath } }
+  }
+
+  if (auth.sharedSession && !['/cowork', '/authentication', '/settings'].includes(to.path)) {
+    return { path: '/cowork' }
   }
 
   if (auth.isAuthenticated && isAuthRoute) {

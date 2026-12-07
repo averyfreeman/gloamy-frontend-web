@@ -13,7 +13,7 @@ const toggleButton = ref<HTMLButtonElement | null>(null)
 
 const pageLabelMap: Record<string, string> = {
   dashboard: 'Runtime Overview',
-  cowork: 'Cowork Session',
+  cowork: 'Chat',
   tools: 'Tool Controls',
   scheduled: 'Cron Schedules',
   integrations: 'Integration Catalog',

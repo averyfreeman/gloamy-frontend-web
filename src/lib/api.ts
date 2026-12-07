@@ -77,9 +77,14 @@ export async function apiFetch<T = unknown>(
 
 export async function pair(baseUrl: string, code: string): Promise<{ token: string }> {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
-  const response = await fetch(`${normalizedBaseUrl}/pair`, {
+  const sharedInvitation = code.startsWith('zc_')
+  const path = sharedInvitation ? '/api/auth/login' : '/pair'
+  const response = await fetch(`${normalizedBaseUrl}${path}`, {
     method: 'POST',
-    headers: { 'X-Pairing-Code': code },
+    headers: sharedInvitation
+      ? { 'X-Pairing-Code': code, 'Content-Type': 'application/json' }
+      : { 'X-Pairing-Code': code },
+    ...(sharedInvitation ? { body: JSON.stringify({ client: 'web' }) } : {}),
   })
 
   if (!response.ok) {

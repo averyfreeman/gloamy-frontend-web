@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from './auth'
 
 interface HistoryEntry {
@@ -16,7 +17,8 @@ interface SessionMessage {
 }
 
 export const useCoworkStore = defineStore('cowork', () => {
-  const currentSessionId = ref<string>('default_desktop_session')
+  const route = useRoute()
+  const currentSessionId = computed(() => typeof route.query.thread === 'string' ? route.query.thread : null)
   const sessions = ref<{ id: string; label: string; icon: string }[]>([])
   const isLoading = ref(false)
 
@@ -41,20 +43,12 @@ export const useCoworkStore = defineStore('cowork', () => {
 
   async function loadSessionHistory(threadId: string): Promise<SessionMessage[]> {
     try {
-      const response = await auth.fetchWithAuth<{ thread_id: string; messages: SessionMessage[] }>(`/api/session/${threadId}`)
+      const response = await auth.fetchWithAuth<{ thread_id: string; messages: SessionMessage[] }>(`/api/session/${encodeURIComponent(threadId)}`)
       return response.messages
     } catch (error) {
       console.error('Failed to load session history:', error)
       return []
     }
-  }
-
-  function setSessionId(id: string) {
-    currentSessionId.value = id
-  }
-
-  function addSession(id: string, label: string) {
-    sessions.value.unshift({ id, label, icon: 'hugeicons:message-01' })
   }
 
   return {
@@ -63,8 +57,6 @@ export const useCoworkStore = defineStore('cowork', () => {
     isLoading,
     fetchHistory,
     loadSessionHistory,
-    setSessionId,
-    addSession,
   }
 })
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
-import { ref, nextTick, unref, watch, onMounted } from 'vue'
+import { ref, nextTick, unref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import CoworkInput from '@/components/CoworkInput.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useCoworkStore } from '@/stores/cowork'
@@ -24,9 +25,11 @@ interface Message {
 interface ApiChatResponse {
   response?: unknown
   model?: unknown
+  thread_id?: string
 }
 
 const auth = useAuthStore()
+const router = useRouter()
 const coworkStore = useCoworkStore()
 const messages = ref<Message[]>([])
 const copiedMessageId = ref<string | null>(null)
@@ -35,8 +38,15 @@ const isSubmitting = ref(false)
 let messageCounter = 0
 let stepCounter = 0
 
-async function loadConversationHistory() {
-  const history = await coworkStore.loadSessionHistory(coworkStore.currentSessionId)
+async function loadConversationHistory(threadId: string | null) {
+  messages.value = []
+  if (!threadId)
+    return
+
+  const history = await coworkStore.loadSessionHistory(threadId)
+  if (coworkStore.currentSessionId !== threadId)
+    return
+
   messages.value = history
     .filter((msg): msg is { role: 'user' | 'assistant'; content: string } =>
       msg.role === 'user' || msg.role === 'assistant',
@@ -51,15 +61,7 @@ async function loadConversationHistory() {
   await scrollToBottom()
 }
 
-watch(() => coworkStore.currentSessionId, async (newSessionId, oldSessionId) => {
-  if (newSessionId !== oldSessionId) {
-    await loadConversationHistory()
-  }
-})
-
-onMounted(() => {
-  loadConversationHistory()
-})
+watch(() => coworkStore.currentSessionId, loadConversationHistory, { immediate: true })
 
 function humanizeTool(tool: string): string {
   const map: Record<string, string> = {
@@ -177,17 +179,19 @@ async function handleUserSubmit(text: string) {
         break
     }
   }
-  sse.connect()
+  if (!auth.sharedSession)
+    sse.connect()
 
   isSubmitting.value = true
   await scrollToBottom()
 
+  const submittedThread = coworkStore.currentSessionId
   try {
     const response = await auth.fetchWithAuth<ApiChatResponse>('/api/chat', {
       method: 'POST',
       body: JSON.stringify({ 
         message: text,
-        session_id: coworkStore.currentSessionId // Using active session from sidebar
+        session_id: submittedThread
       }),
     })
 
@@ -198,6 +202,10 @@ async function handleUserSubmit(text: string) {
       assistantMessage.elapsedMs = performance.now() - startedAt
       assistantMessage.collapsed = true
     }
+    if (!submittedThread && response.thread_id && !coworkStore.currentSessionId && assistantMessage) {
+      await router.replace({ path: '/cowork', query: { thread: response.thread_id } })
+    }
+    void coworkStore.fetchHistory()
   }
   catch (error: unknown) {
     const assistantMessage = messages.value.find(message => message.id === placeholderId)

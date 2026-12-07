@@ -175,7 +175,12 @@ const handleAuthenticate = async () => {
 
 const handleLogout = async () => {
   resetMessages()
-  await auth.logout()
+  try {
+    await auth.logout()
+  }
+  catch (err) {
+    error.value = err instanceof Error ? err.message : 'Sign out failed'
+  }
 }
 </script>
 
@@ -255,7 +260,6 @@ const handleLogout = async () => {
                   <input
                     v-model="code"
                     type="text"
-                    maxlength="6"
                     class="w-full h-10 bg-muted/30 border border-border rounded-xl px-3 text-sm outline-none focus:border-primary/40 transition-all"
                     placeholder="Enter pairing code"
                     @keyup.enter="handleAuthenticate"

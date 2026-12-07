@@ -58,4 +58,17 @@ describe('apiFetch', () => {
       headers: { 'X-Pairing-Code': '123456' },
     })
   })
+
+  it('redeems shared employee invitation codes through the session endpoint', async () => {
+    const invitation = 'zc_' + 'a'.repeat(64)
+    fetchMock.mockResolvedValueOnce(new Response('{"token":"test-token"}', { status: 200 }))
+
+    await expect(pair('https://daemon.example/', invitation)).resolves.toEqual({ token: 'test-token' })
+    expect(fetchMock).toHaveBeenCalledWith('https://daemon.example/api/auth/login', {
+      method: 'POST',
+      headers: { 'X-Pairing-Code': invitation, 'Content-Type': 'application/json' },
+      body: '{"client":"web"}',
+    })
+  })
+
 })

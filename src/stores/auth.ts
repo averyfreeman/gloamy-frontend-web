@@ -23,6 +23,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoaded = ref(false)
   const authState = ref<AuthState>('unknown')
   const localAccess = ref(false)
+  const sharedSession = ref(false)
   const desktopRuntime = ref<DesktopRuntime | null>(null)
 
   const isAuthenticated = computed(() => authState.value === 'authenticated')
@@ -112,7 +113,8 @@ export const useAuthStore = defineStore('auth', () => {
     authState.value = 'checking'
 
     try {
-      await apiFetch(baseUrl.value, '/api/status', {}, token.value)
+      const status = await apiFetch<{ employee_id?: string }>(baseUrl.value, '/api/status', {}, token.value)
+      sharedSession.value = typeof status.employee_id === 'string'
       localAccess.value = false
       authState.value = 'authenticated'
       return true
@@ -155,6 +157,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function clearToken() {
     token.value = null
+    sharedSession.value = false
     localAccess.value = false
     await store.set(TOKEN_KEY, '')
     await store.save()
@@ -167,6 +170,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout() {
+    if (sharedSession.value && token.value) {
+      await apiFetch(baseUrl.value, '/api/auth/logout', { method: 'POST' }, token.value)
+    }
     await clearToken()
   }
 
@@ -176,7 +182,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
     catch (error) {
       if (error instanceof UnauthorizedError) {
-        await logout()
+        await clearToken()
         window.dispatchEvent(new Event('gloamy-unauthorized'))
       }
       throw error
@@ -190,6 +196,7 @@ export const useAuthStore = defineStore('auth', () => {
     authState,
     isAuthenticated,
     localAccess,
+    sharedSession,
     isDesktopApp,
     desktopRuntime,
     load,

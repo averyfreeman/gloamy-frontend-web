@@ -8,6 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { useUIStateStore } from '@/stores/uiState'
 import { useCoworkStore } from '@/stores/cowork'
+import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{ mobileOpen: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -16,6 +17,7 @@ const route = useRoute()
 const router = useRouter()
 const uiStore = useUIStateStore()
 const coworkStore = useCoworkStore()
+const auth = useAuthStore()
 const { state } = storeToRefs(uiStore)
 const mobileCloseButton = ref<HTMLButtonElement | null>(null)
 const isMobile = useMediaQuery('(max-width: 767px)')
@@ -31,7 +33,7 @@ const isCollapsed = computed(() => !isMobile.value && state.value.leftSidebarCol
 
 const navItems: Array<LeafNavItem | GroupNavItem> = [
   { icon: 'hugeicons:dashboard-square-01', label: 'Dashboard', to: '/' },
-  { icon: 'hugeicons:chat-01', label: 'Cowork', to: '/cowork' },
+  { icon: 'hugeicons:chat-01', label: 'Chat', to: '/cowork' },
   { hugeIcon: ToolCaseIcon, label: 'Tools', to: '/tools' },
   { icon: 'hugeicons:task-01', label: 'Scheduled', to: '/scheduled' },
   { icon: 'hugeicons:puzzle', label: 'Integrations', to: '/integrations' },
@@ -47,6 +49,10 @@ const navItems: Array<LeafNavItem | GroupNavItem> = [
     ],
   },
 ]
+
+const visibleNavItems = computed(() =>
+  auth.sharedSession ? navItems.filter(item => 'to' in item && item.to === '/cowork') : navItems,
+)
 
 const openGroups = ref<Record<string, boolean>>({
   Diagnostics: true,
@@ -68,11 +74,8 @@ const getNavItemKey = (item: LeafNavItem | GroupNavItem) => (isGroupNavItem(item
 
 const historyItems = computed(() => coworkStore.sessions)
 
-function selectSession(sessionId: string) {
-  coworkStore.setSessionId(sessionId)
-  if (route.path !== '/cowork') {
-    router.push('/cowork')
-  }
+function selectSession(sessionId?: string) {
+  void router.push({ path: '/cowork', query: sessionId ? { thread: sessionId } : {} })
   if (isMobile.value) {
     emit('close')
   }
@@ -118,7 +121,7 @@ defineExpose({ focusMobileCloseButton })
     </div>
 
     <nav class="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-2" aria-label="Main menu">
-      <template v-for="(item, i) in navItems" :key="getNavItemKey(item)">
+      <template v-for="(item, i) in visibleNavItems" :key="getNavItemKey(item)">
         <div
           v-if="isGroupNavItem(item)"
           v-motion
@@ -211,6 +214,9 @@ defineExpose({ focusMobileCloseButton })
         class="flex items-center justify-between px-3 mb-2"
       >
         <span class="text-[14px] font-medium text-muted-foreground/80">History</span>
+        <button type="button" class="rounded p-1 hover:bg-muted/40" aria-label="New chat" @click="selectSession()">
+          <Icon icon="hugeicons:add-01" class="size-4" aria-hidden="true" />
+        </button>
       </div>
 
       <div class="flex flex-col gap-0.5">
