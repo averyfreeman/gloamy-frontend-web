@@ -1,7 +1,7 @@
 # Gloamy Web UI — OpenAPI Consumer & Parity Spec (`docs/openapi.json`)
 
 - **Spec File:** [`docs/openapi.json`](./openapi.json)
-- **Parity:** The table tracks a subset of the 53-operation, 44-path canonical contract; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
+- **Parity:** The table tracks a subset of the 55-operation, 45-path canonical contract; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
 
 ## Client-Perspective Relationship Diagram
 
@@ -88,3 +88,7 @@ Shared API-key and ChatGPT setup use the same OpenAPI document as the thin CLI. 
 | `POST /api/integrations/openai-codex/model` | **implemented** | `src/components/integrations/CodexSetupDialog.vue` |
 
 The OpenAI API-key dialog reports configured source separately from provider selection and whether a config-stored key can be removed. The daemon stores this key in encrypted `openai_api_key`, separate from the generic provider `api_key`; setting or clearing it preserves the selected provider's credential. Verification calls the OpenAI models endpoint without sending a prompt; rejected credentials, insufficient permissions, and network or service failures have distinct states. The response never contains the key or upstream error body.
+
+## Memory settings
+
+The Memory page reads and updates the local daemon’s stored backend through the Memory backend settings panel. It handles stale revisions with a reload and shows the running backend separately.

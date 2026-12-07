@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
+import MemoryBackendSettings from '@/components/MemoryBackendSettings.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -239,6 +240,7 @@ onMounted(() => {
 <template>
   <div class="h-full flex flex-col overflow-hidden bg-background text-[15px]">
     <div class="flex-shrink-0 px-6 pt-6 pb-4 border-b border-border/30 space-y-4">
+      <MemoryBackendSettings />
       <div class="flex items-center gap-3">
         <div class="relative flex-1 max-w-xl">
           <Icon icon="hugeicons:search-01" class="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />

@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+
+interface MemorySettings {
+  configured_backend: string
+  running_backend: string
+  backend_options: string[]
+  revision: string
+  restart_required: boolean
+}
+
+const auth = useAuthStore()
+const path = '/api/settings/memory'
+const settings = ref<MemorySettings>()
+const draft = ref('')
+const busy = ref(false)
+const error = ref('')
+const message = ref('')
+const dirty = computed(() => settings.value !== undefined && draft.value !== settings.value.configured_backend)
+
+onBeforeRouteLeave(() =>
+  !busy.value && (!dirty.value || window.confirm('Leave Memory and discard your unsaved settings?')),
+)
+
+function adopt(next: MemorySettings) {
+  settings.value = next
+  draft.value = next.configured_backend
+}
+
+async function load() {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  message.value = ''
+  try {
+    adopt(await auth.fetchWithAuth<MemorySettings>(path))
+  }
+  catch {
+    error.value = 'Could not load Memory settings from this daemon.'
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+function opened(event: Event) {
+  if ((event.currentTarget as HTMLDetailsElement).open && !settings.value) {
+    void load()
+  }
+}
+
+async function save() {
+  if (!settings.value || busy.value || !dirty.value) return
+  busy.value = true
+  error.value = ''
+  message.value = ''
+  try {
+    adopt(await auth.fetchWithAuth<MemorySettings>(path, {
+      method: 'PATCH',
+      body: JSON.stringify({ backend: draft.value, revision: settings.value.revision }),
+    }))
+    message.value = 'Memory settings saved.'
+  }
+  catch (cause) {
+    error.value = cause instanceof Error && cause.message.startsWith('API 409:')
+      ? 'Memory settings changed. Reload before saving again.'
+      : 'Could not save Memory settings.'
+  }
+  finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <details class="rounded-lg border border-border/60 p-3" @toggle="opened">
+    <summary class="cursor-pointer font-medium">Memory backend settings</summary>
+    <div class="mt-3 space-y-3">
+      <p v-if="busy && !settings" role="status">Loading Memory settings…</p>
+      <p v-if="error" role="alert" class="text-destructive">{{ error }}</p>
+      <p v-if="message" role="status">{{ message }}</p>
+      <p v-if="settings" class="text-muted-foreground">
+        Running backend: {{ settings.running_backend }}.
+        <span v-if="settings.restart_required">Restart the daemon to apply the stored backend.</span>
+      </p>
+      <form v-if="settings" class="flex flex-wrap items-end gap-3" @submit.prevent="save">
+        <label class="flex flex-col gap-1">
+          <span>Stored backend</span>
+          <select v-model="draft" :disabled="busy" class="rounded-md border bg-background px-3 py-2">
+            <option v-if="!settings.backend_options.includes(settings.configured_backend)" :value="settings.configured_backend">
+              {{ settings.configured_backend }} (current)
+            </option>
+            <option v-for="backend in settings.backend_options" :key="backend" :value="backend">{{ backend }}</option>
+          </select>
+        </label>
+        <button type="submit" :disabled="busy || !dirty" class="rounded-md border px-3 py-2 hover:bg-muted disabled:opacity-50">Save backend</button>
+      </form>
+      <button v-if="error" type="button" :disabled="busy" class="rounded-md border px-3 py-2 hover:bg-muted" @click="load">Reload settings</button>
+    </div>
+  </details>
+</template>

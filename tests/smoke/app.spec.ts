@@ -118,3 +118,44 @@ test('opens one configuration section and searches across section names', async 
   await expect(page).toHaveURL(/#\/configuration$/)
   await expect(page.getByLabel('Memory backend')).toHaveValue('markdown')
 })
+
+test('saves Memory settings through PATCH and reloads after a revision conflict', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+  })
+  await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
+  let revision = 'first'
+  let backend = 'sqlite'
+  await page.route('**/api/**', (route) => {
+    const request = route.request()
+    if (new URL(request.url()).pathname !== '/api/settings/memory') {
+      return route.fulfill({ json: [] })
+    }
+    if (request.method() === 'PATCH') {
+      const value = request.postDataJSON() as { revision: string; backend: string }
+      if (value.revision !== revision) return route.fulfill({ status: 409, json: { error: 'stale revision' } })
+      backend = value.backend
+      revision = 'saved'
+    }
+    return route.fulfill({
+      json: {
+        configured_backend: backend,
+        running_backend: 'sqlite',
+        backend_options: ['sqlite', 'markdown'],
+        revision,
+        restart_required: backend !== 'sqlite',
+      },
+    })
+  })
+  await page.goto('/#/settings/memory')
+  await page.getByText('Memory backend settings', { exact: true }).click()
+  await page.getByLabel('Stored backend').selectOption('markdown')
+  revision = 'external'
+  await page.getByRole('button', { name: 'Save backend' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Memory settings changed. Reload before saving again.')
+  await page.getByRole('button', { name: 'Reload settings' }).click()
+  await expect(page.getByLabel('Stored backend')).toHaveValue('sqlite')
+  await page.getByLabel('Stored backend').selectOption('markdown')
+  await page.getByRole('button', { name: 'Save backend' }).click()
+  await expect(page.getByText('Restart the daemon to apply the stored backend.')).toBeVisible()
+})
