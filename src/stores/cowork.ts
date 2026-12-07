@@ -16,6 +16,12 @@ interface SessionMessage {
   content: string
 }
 
+interface ConversationThread {
+  thread_id: string
+  messages: SessionMessage[]
+  skill_profile?: { id: string; catalog_revision: string }
+}
+
 export const useCoworkStore = defineStore('cowork', () => {
   const route = useRoute()
   const currentSessionId = computed(() => typeof route.query.thread === 'string' ? route.query.thread : null)
@@ -41,13 +47,12 @@ export const useCoworkStore = defineStore('cowork', () => {
     }
   }
 
-  async function loadSessionHistory(threadId: string): Promise<SessionMessage[]> {
+  async function loadSessionHistory(threadId: string): Promise<ConversationThread | null> {
     try {
-      const response = await auth.fetchWithAuth<{ thread_id: string; messages: SessionMessage[] }>(`/api/session/${encodeURIComponent(threadId)}`)
-      return response.messages
+      return await auth.fetchWithAuth<ConversationThread>(`/api/session/${encodeURIComponent(threadId)}`)
     } catch (error) {
       console.error('Failed to load session history:', error)
-      return []
+      return null
     }
   }
 

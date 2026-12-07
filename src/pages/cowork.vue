@@ -32,6 +32,7 @@ const auth = useAuthStore()
 const router = useRouter()
 const coworkStore = useCoworkStore()
 const messages = ref<Message[]>([])
+const activeSkillProfile = ref<string>()
 const copiedMessageId = ref<string | null>(null)
 const chatContainer = ref<HTMLElement | null>(null)
 const isSubmitting = ref(false)
@@ -40,6 +41,7 @@ let stepCounter = 0
 
 async function loadConversationHistory(threadId: string | null) {
   messages.value = []
+  activeSkillProfile.value = undefined
   if (!threadId)
     return
 
@@ -47,7 +49,8 @@ async function loadConversationHistory(threadId: string | null) {
   if (coworkStore.currentSessionId !== threadId)
     return
 
-  messages.value = history
+  activeSkillProfile.value = history?.skill_profile?.id
+  messages.value = (history?.messages ?? [])
     .filter((msg): msg is { role: 'user' | 'assistant'; content: string } =>
       msg.role === 'user' || msg.role === 'assistant',
     )
@@ -253,6 +256,9 @@ function formatElapsed(ms?: number): string {
 <template>
   <div class="h-full w-full flex flex-col bg-background font-sans relative">
     
+    <div v-if="activeSkillProfile" class="mx-6 mt-3 text-sm text-muted-foreground">
+      Skill profile: {{ activeSkillProfile === 'office-assistant' ? 'Office assistant' : activeSkillProfile }}
+    </div>
     <!-- Empty State (Landing Page) -->
     <div v-if="messages.length === 0" class="flex-1 flex flex-col items-center justify-center px-6 pb-32 select-none overflow-y-auto">
       <div class="w-full max-w-[720px] flex flex-col items-center">
@@ -263,6 +269,10 @@ function formatElapsed(ms?: number): string {
           </div>
           <CoworkInput class="w-full relative z-10" :disabled="isSubmitting" @submit="handleUserSubmit" />
         </div>
+
+        <RouterLink v-if="!auth.sharedSession && !coworkStore.currentSessionId" to="/settings/agent" class="mt-3 self-start text-sm underline">
+          Choose a skill profile
+        </RouterLink>
 
         <!-- Saved Prompts Section -->
         <div class="w-full mt-10">

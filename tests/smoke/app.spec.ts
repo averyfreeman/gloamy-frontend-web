@@ -159,3 +159,69 @@ test('saves Memory settings through PATCH and reloads after a revision conflict'
   await page.getByRole('button', { name: 'Save backend' }).click()
   await expect(page.getByText('Restart the daemon to apply the stored backend.')).toBeVisible()
 })
+
+test('previews the office skill scope from the daemon', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+  })
+  await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
+  const profile = { id: 'office-assistant', name: 'Office assistant', platform: 'macos' }
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/profiles') return route.fulfill({ json: { profiles: [profile] } })
+    if (path === '/api/profiles/office-assistant') {
+      return route.fulfill({ json: {
+        ...profile,
+        catalog_revision: 'reviewed-catalog',
+        host_supported: true,
+        ready: false,
+        skills: [{ id: 'macos/automating-calendar', status: 'ready' }, { id: 'macos/automating-notes', status: 'missing' }],
+      } })
+    }
+    return route.fulfill({ json: {} })
+  })
+
+  await page.goto('/#/settings/agent')
+  await page.getByText('Skill profiles', { exact: true }).click()
+  await page.getByRole('button', { name: 'Preview Office assistant' }).click()
+  await expect(page.getByRole('region', { name: 'Profile preview' })).toBeVisible()
+  await expect(page.getByText('Matches catalog')).toBeVisible()
+  await expect(page.getByText('Missing', { exact: true })).toBeVisible()
+})
+
+test('starts a new office conversation using the daemon-assigned thread', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+  })
+  await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
+  const profile = { id: 'office-assistant', name: 'Office assistant', platform: 'macos' }
+  const thread = 'profiled-1d9a5cae-bb08-40fe-8449-d13cca74874b'
+  await page.route('**/api/**', (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (path === '/api/profiles') return route.fulfill({ json: { profiles: [profile] } })
+    if (path === '/api/profiles/office-assistant/conversations') {
+      expect(request.method()).toBe('POST')
+      return route.fulfill({ status: 201, json: { thread_id: thread } })
+    }
+    if (path === '/api/profiles/office-assistant') {
+      return route.fulfill({ json: {
+        ...profile, catalog_revision: 'reviewed-catalog', host_supported: true, ready: true,
+        skills: [{ id: 'macos/automating-calendar', status: 'ready' }],
+      } })
+    }
+    if (path === `/api/session/${thread}`) {
+      return route.fulfill({ json: {
+        thread_id: thread, messages: [],
+        skill_profile: { id: profile.id, catalog_revision: 'reviewed-catalog' },
+      } })
+    }
+    return route.fulfill({ json: { history: [], messages: [] } })
+  })
+  await page.goto('/#/settings/agent')
+  await page.getByText('Skill profiles', { exact: true }).click()
+  await page.getByRole('button', { name: 'Preview Office assistant' }).click()
+  await page.getByRole('button', { name: 'Start new conversation with Office assistant' }).click()
+  await expect(page).toHaveURL(new RegExp(`thread=${thread}$`))
+  await expect(page.getByText('Skill profile: Office assistant')).toBeVisible()
+})

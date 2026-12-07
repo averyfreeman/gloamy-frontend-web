@@ -1,7 +1,7 @@
 # Gloamy Web UI — OpenAPI Consumer & Parity Spec (`docs/openapi.json`)
 
 - **Spec File:** [`docs/openapi.json`](./openapi.json)
-- **Parity:** The table tracks a subset of the 55-operation, 45-path canonical contract; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
+- **Parity:** The table tracks a subset of the 58-operation, 48-path canonical contract; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
 
 ## Client-Perspective Relationship Diagram
 
@@ -92,3 +92,7 @@ The OpenAI API-key dialog reports configured source separately from provider sel
 ## Memory settings
 
 The Memory page reads and updates the local daemon’s stored backend through the Memory backend settings panel. It handles stale revisions with a reload and shows the running backend separately.
+
+## Office skill profiles
+
+Agent settings lists and previews the office profile. When the daemon confirms the reviewed packages are ready, the user can start a new profiled conversation. Chat displays the profile from the local session response.

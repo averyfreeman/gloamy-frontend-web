@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import SkillProfilePreview from '@/components/SkillProfilePreview.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{ section: 'agent' | 'gateway' }>()
@@ -55,6 +56,7 @@ onMounted(refresh)
         <dd class="break-all text-sm text-muted-foreground">{{ field.value ?? 'Unavailable' }}</dd>
       </div>
     </dl>
+    <SkillProfilePreview v-if="section === 'agent'" />
     <RouterLink v-if="section === 'agent'" to="/settings/models" class="inline-block rounded-md border px-3 py-2 text-sm hover:bg-muted">Manage models</RouterLink>
     <RouterLink v-else to="/authentication" class="inline-block rounded-md border px-3 py-2 text-sm hover:bg-muted">Manage device pairing</RouterLink>
   </div>
