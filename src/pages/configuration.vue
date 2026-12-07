@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Icon } from '@iconify/vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 import { SCHEMA_FIELDS, sectionMeta, type ConfigEntry, type ConfigSection, type SchemaField } from '@/lib/config-schema'
@@ -23,6 +24,13 @@ let syncInterval: ReturnType<typeof setInterval> | null = null
 
 
 const hasChanges = computed(() => rawConfig.value !== originalConfig.value)
+const memoryBackendOptions = SCHEMA_FIELDS.memory?.find(field => field.key === 'backend')?.options ?? []
+
+onBeforeRouteLeave(() => {
+  if (saving.value) return false
+  return !(hasChanges.value || editingValueCell.value)
+    || window.confirm('Leave Configuration and discard your unsaved edits?')
+})
 
 function cellId(entry: ConfigEntry): string {
   return `${entry.section}:${entry.lineIndex}`
@@ -558,7 +566,17 @@ onUnmounted(() => {
                   <!-- Value -->
                   <div class="flex items-center min-w-0">
                     <!-- Boolean toggle -->
-                    <template v-if="entry.type === 'boolean'">
+                    <select
+                      v-if="entry.section === 'memory' && entry.key === 'backend' && entry.type === 'string'"
+                      :value="entry.value"
+                      aria-label="Memory backend"
+                      class="max-w-full rounded-md border bg-background px-3 py-2 text-sm"
+                      @change="updateEntry(entry, ($event.target as HTMLSelectElement).value)"
+                    >
+                      <option v-if="!memoryBackendOptions.includes(entry.value)" :value="entry.value">{{ entry.value }} (current)</option>
+                      <option v-for="backend in memoryBackendOptions" :key="backend" :value="backend">{{ backend }}</option>
+                    </select>
+                    <template v-else-if="entry.type === 'boolean'">
                       <button
                         @click="toggleBoolean(entry)"
                         class="flex items-center gap-2 px-3 py-1 rounded-lg transition-colors hover:bg-card/40"
