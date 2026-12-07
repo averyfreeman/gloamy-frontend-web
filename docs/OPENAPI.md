@@ -1,7 +1,7 @@
 # Gloamy Web UI — OpenAPI Consumer & Parity Spec (`docs/openapi.json`)
 
 - **Spec File:** [`docs/openapi.json`](./openapi.json)
-- **Parity:** The table tracks a subset of the 58-operation, 48-path canonical contract; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
+- **Parity:** The table tracks a subset of the 55-operation, 46-path canonical contract; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
 
 ## Client-Perspective Relationship Diagram
 
