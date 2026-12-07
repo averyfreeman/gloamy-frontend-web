@@ -14,7 +14,7 @@ const restartRequired = ref(false)
 const rawConfig = ref('')
 const originalConfig = ref('')
 const searchQuery = ref('')
-const activeSection = ref('All')
+const activeSection = ref('General')
 const editingValueCell = ref<string | null>(null)
 const editDraft = ref('')
 const externalChangeDetected = ref(false)
@@ -83,7 +83,7 @@ const sectionDropdownOpen = ref(false)
 
 const sectionSuggestions = computed(() => {
   const q = newEntrySection.value.toLowerCase()
-  const allSections = sectionNames.value.filter(n => n !== 'All')
+  const allSections = sectionNames.value
   if (!q) return allSections
   return allSections.filter(n => n.toLowerCase().includes(q))
 })
@@ -118,7 +118,7 @@ function openAddModal() {
   newEntryKey.value = ''
   newEntryValue.value = ''
   newEntrySectionValue.value = ''
-  newEntrySection.value = activeSection.value === 'All' ? 'General' : activeSection.value
+  newEntrySection.value = visibleSection.value?.name ?? 'General'
   showAddModal.value = true
 }
 
@@ -228,30 +228,25 @@ const sections = computed<ConfigSection[]>(() => {
   return result
 })
 
-const sectionNames = computed(() => {
-  return ['All', ...sections.value.map(s => s.name)]
+const sectionNames = computed(() => sections.value.map(section => section.name))
+
+const matchingSections = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+  if (!query) return sections.value
+
+  return sections.value.flatMap((section) => {
+    if (section.name.toLowerCase().includes(query)) return [section]
+    const entries = section.entries.filter(entry => entry.key.toLowerCase().includes(query))
+    return entries.length ? [{ ...section, entries }] : []
+  })
 })
 
-const filteredSections = computed(() => {
-  let result = sections.value
+const visibleSection = computed(() =>
+  matchingSections.value.find(section => section.name === activeSection.value)
+  ?? matchingSections.value[0],
+)
 
-  if (activeSection.value !== 'All') {
-    result = result.filter(s => s.name === activeSection.value)
-  }
-
-  if (searchQuery.value.trim()) {
-    const q = searchQuery.value.toLowerCase()
-    result = result.map(section => ({
-      ...section,
-      entries: section.entries.filter(e =>
-        e.key.toLowerCase().includes(q) ||
-        e.value.toLowerCase().includes(q)
-      ),
-    })).filter(s => s.entries.length > 0)
-  }
-
-  return result
-})
+const filteredSections = computed(() => visibleSection.value ? [visibleSection.value] : [])
 
 function updateEntry(entry: ConfigEntry, newValue: string) {
   const lines = rawConfig.value.split('\n')
@@ -395,7 +390,8 @@ onUnmounted(() => {
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Search configuration..."
+            aria-label="Search configuration"
+            placeholder="Search sections and setting names…"
             class="w-full pl-10 pr-4 py-2 text-[13px] bg-card/50 border border-border/50 rounded-xl focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary/50 text-foreground placeholder:text-muted-foreground"
           />
         </div>
@@ -432,20 +428,18 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- Section tabs -->
-      <div class="flex items-center gap-1 overflow-x-auto pb-1">
-        <button
-          v-for="name in sectionNames"
-          :key="name"
-          @click="activeSection = name"
-          class="px-3 py-1.5 text-[12px] font-medium rounded-xl whitespace-nowrap transition-colors"
-          :class="activeSection === name
-            ? 'text-foreground'
-            : 'text-muted-foreground hover:text-foreground hover:bg-card/50'"
+      <label class="flex flex-wrap items-center gap-2 text-sm">
+        <span>Configuration section</span>
+        <select
+          :value="visibleSection?.name ?? ''"
+          :disabled="matchingSections.length === 0"
+          class="max-w-full rounded-md border bg-background px-3 py-2 text-sm"
+          @change="activeSection = ($event.target as HTMLSelectElement).value"
         >
-          {{ name }}
-        </button>
-      </div>
+          <option v-if="matchingSections.length === 0" value="">No matches</option>
+          <option v-for="section in matchingSections" :key="section.name" :value="section.name">{{ section.name }}</option>
+        </select>
+      </label>
     </div>
 
     <!-- Content -->

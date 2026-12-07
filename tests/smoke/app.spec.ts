@@ -63,3 +63,53 @@ test('loads the authenticated application shell with daemon requests mocked', as
   await expect(page.getByText('Runtime Overview')).toBeVisible()
   await expect(page.getByText('Dashboard', { exact: true })).toBeVisible()
 })
+
+test('opens Models from the old bookmark and navigates Settings on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+  })
+  await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/integrations') {
+      return route.fulfill({ json: { integrations: [{ id: 'openai-api', connected: true }] } })
+    }
+    if (path === '/api/status') {
+      return route.fulfill({ json: { channels: { Telegram: true, Discord: true, IRC: false } } })
+    }
+    return route.fulfill({ json: {} })
+  })
+
+  await page.goto('/#/integrations')
+  await expect(page).toHaveURL(/#\/settings\/models$/)
+  await expect(page.getByRole('heading', { name: 'Models', exact: true })).toBeVisible()
+  await expect(page.getByText('Key configured')).toBeVisible()
+  await page.getByRole('button', { name: 'Toggle navigation sidebar' }).click()
+  await expect(page.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('link', { name: 'Connections' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible()
+  await expect(page.getByText('Telegram')).toBeVisible()
+  await expect(page.getByText('Discord')).toHaveCount(0)
+})
+
+test('opens one configuration section and searches across section names', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+  })
+  await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    const config = 'default_provider = "openai"\n[memory]\nbackend = "sqlite"\n[gateway]\nport = 42617\n'
+    return route.fulfill({ json: path === '/api/config' ? { format: 'toml', content: config } : {} })
+  })
+
+  await page.goto('/#/configuration')
+  await expect(page.getByLabel('Configuration section')).toHaveValue('General')
+  await expect(page.getByRole('heading', { name: 'memory', exact: true })).toHaveCount(0)
+  await page.getByLabel('Search configuration').fill('memory')
+  await expect(page.getByLabel('Configuration section')).toHaveValue('memory')
+  await expect(page.getByRole('heading', { name: 'memory', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'gateway', exact: true })).toHaveCount(0)
+})
