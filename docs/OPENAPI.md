@@ -1,7 +1,7 @@
 # Gloamy Web UI — OpenAPI Consumer & Parity Spec (`docs/openapi.json`)
 
 - **Spec File:** [`docs/openapi.json`](./openapi.json)
-- **Parity:** The table tracks the initial 22-operation baseline; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
+- **Parity:** The table tracks a subset of the 53-operation, 44-path canonical contract; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
 
 ## Client-Perspective Relationship Diagram
 
@@ -81,7 +81,10 @@ Shared API-key and ChatGPT setup use the same OpenAPI document as the thin CLI. 
 | `GET /api/integrations/openai-api/credential` | **implemented** | `src/components/integrations/OpenAiApiKeySetupDialog.vue` |
 | `PUT /api/integrations/openai-api/credential` | **implemented** | `src/components/integrations/OpenAiApiKeySetupDialog.vue` |
 | `DELETE /api/integrations/openai-api/credential` | **implemented** | `src/components/integrations/OpenAiApiKeySetupDialog.vue` |
+| `POST /api/integrations/openai-api/credential/verify` | **implemented** | `src/components/integrations/OpenAiApiKeySetupDialog.vue` |
 | `POST /api/integrations/openai-codex/oauth` | **implemented** | `src/components/integrations/CodexSetupDialog.vue` |
 | `GET`, `DELETE /api/integrations/openai-codex/oauth/{id}` | **implemented** | `src/components/integrations/CodexSetupDialog.vue` |
 | `GET /api/integrations/openai-codex/models` | **implemented** | `src/components/integrations/CodexSetupDialog.vue` |
 | `POST /api/integrations/openai-codex/model` | **implemented** | `src/components/integrations/CodexSetupDialog.vue` |
+
+The OpenAI API-key dialog reports configured source separately from provider selection and whether a config-stored key can be removed. The daemon stores this key in encrypted `openai_api_key`, separate from the generic provider `api_key`; setting or clearing it preserves the selected provider's credential. Verification calls the OpenAI models endpoint without sending a prompt; rejected credentials, insufficient permissions, and network or service failures have distinct states. The response never contains the key or upstream error body.
