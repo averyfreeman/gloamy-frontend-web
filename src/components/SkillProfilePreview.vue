@@ -13,7 +13,10 @@ interface ProfilePreview extends Profile {
   catalog_revision: string
   host_supported: boolean
   ready: boolean
-  skills: { id: string; optional?: boolean; status: 'ready' | 'missing' | 'invalid' | 'changed' | 'app_missing' }[]
+  domains?: string[]
+  example?: string
+  inventory_count?: number
+  skills: { id: string; optional?: boolean; guidance?: string; status: 'ready' | 'missing' | 'invalid' | 'changed' | 'app_missing' }[]
 }
 
 const auth = useAuthStore()
@@ -74,7 +77,7 @@ async function startConversation() {
     await router.push({ path: '/cowork', query: { thread: result.thread_id } })
   }
   catch {
-    error.value = 'Could not start the conversation. Check that the reviewed packages are still staged.'
+    error.value = 'Could not start the conversation. Refresh the profile and try again.'
   }
   finally {
     busy.value = false
@@ -109,13 +112,17 @@ function opened(event: Event) {
       <section v-if="preview" class="space-y-2" aria-label="Profile preview">
         <p class="text-sm">
           <template v-if="!preview.host_supported">Requires a macOS daemon.</template>
-          <template v-else-if="preview.ready">All reviewed packages are staged.</template>
+          <template v-else-if="preview.ready && preview.platform === 'macos'">All required packages are staged.</template>
+          <template v-else-if="preview.ready">{{ preview.skills.length }} reviewed skills available from {{ preview.inventory_count }} indexed across these domains.</template>
           <template v-else>Stage the reviewed packages in the daemon’s workspace to make this profile ready.</template>
         </p>
+        <p v-if="preview.domains" class="text-sm text-muted-foreground">Source domains: {{ preview.domains.join(', ') }}</p>
+        <p v-if="preview.example" class="text-sm">Example: {{ preview.example }}</p>
         <ul class="divide-y rounded-lg border">
           <li v-for="skill in preview.skills" :key="skill.id" class="flex flex-wrap justify-between gap-2 p-3 text-sm">
             <span>{{ skill.id }}<span v-if="skill.optional" class="ml-2 text-muted-foreground">(optional)</span></span>
-            <span class="text-muted-foreground">{{ labels[skill.status] }}</span>
+            <span v-if="!skill.guidance" class="text-muted-foreground">{{ labels[skill.status] }}</span>
+            <p v-if="skill.guidance" class="w-full text-muted-foreground">{{ skill.guidance }}</p>
           </li>
         </ul>
         <p class="break-all text-xs text-muted-foreground">Catalog revision {{ preview.catalog_revision }}</p>

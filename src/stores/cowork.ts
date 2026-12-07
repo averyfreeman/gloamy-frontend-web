@@ -19,7 +19,7 @@ interface SessionMessage {
 interface ConversationThread {
   thread_id: string
   messages: SessionMessage[]
-  skill_profile?: { id: string; catalog_revision: string }
+  skill_profile?: { id: string; name?: string; catalog_revision: string }
 }
 
 export const useCoworkStore = defineStore('cowork', () => {

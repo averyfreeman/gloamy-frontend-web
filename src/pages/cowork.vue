@@ -49,7 +49,7 @@ async function loadConversationHistory(threadId: string | null) {
   if (coworkStore.currentSessionId !== threadId)
     return
 
-  activeSkillProfile.value = history?.skill_profile?.id
+  activeSkillProfile.value = history?.skill_profile?.name ?? history?.skill_profile?.id
   messages.value = (history?.messages ?? [])
     .filter((msg): msg is { role: 'user' | 'assistant'; content: string } =>
       msg.role === 'user' || msg.role === 'assistant',

@@ -225,3 +225,38 @@ test('starts a new office conversation using the daemon-assigned thread', async 
   await expect(page).toHaveURL(new RegExp(`thread=${thread}$`))
   await expect(page.getByText('Skill profile: Office assistant')).toBeVisible()
 })
+
+test('shows a portable profile example and reviewed skill guidance', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+  })
+  await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
+  const profile = { id: 'finance', name: 'Finance', platform: 'any' }
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/profiles') return route.fulfill({ json: { profiles: [profile] } })
+    if (path === '/api/profiles/finance') {
+      return route.fulfill({ json: {
+        ...profile,
+        catalog_revision: 'reviewed-catalog',
+        host_supported: true,
+        ready: true,
+        domains: ['finance'],
+        inventory_count: 4,
+        example: 'Draft a budget variance report.',
+        skills: [
+          { id: 'finance/financial-analyst', status: 'ready', guidance: 'Reconcile budget and actuals.' },
+          { id: 'finance/saas-metrics-coach', status: 'ready', guidance: 'Reconcile the recurring revenue bridge.' },
+        ],
+      } })
+    }
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/#/settings/agent')
+  await page.getByText('Skill profiles', { exact: true }).click()
+  await page.getByRole('button', { name: 'Preview Finance' }).click()
+  await expect(page.getByText('2 reviewed skills available from 4 indexed across these domains.')).toBeVisible()
+  await expect(page.getByText('Example: Draft a budget variance report.')).toBeVisible()
+  await expect(page.getByText('Reconcile budget and actuals.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start new conversation with Finance' })).toBeVisible()
+})
