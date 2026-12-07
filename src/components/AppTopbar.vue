@@ -16,14 +16,17 @@ const pageLabelMap: Record<string, string> = {
   cowork: 'Chat',
   tools: 'Tool Controls',
   scheduled: 'Cron Schedules',
-  integrations: 'Integration Catalog',
-  memory: 'Memory Records',
+  'settings-agent': 'Agent',
+  'settings-gateway': 'Gateway',
+  'settings-models': 'Models',
+  'settings-connections': 'Connections',
+  'settings-memory': 'Memory Records',
   configuration: 'System Config',
   'cost-tracking': 'Cost Tracking',
   logs: 'System Logs',
   doctor: 'Runtime Doctor',
   authentication: 'Access Pairing',
-  settings: 'Theme Settings',
+  settings: 'Preferences',
 }
 
 const pageDescriptor = computed(() => {

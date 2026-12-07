@@ -3,7 +3,7 @@ import { Icon } from '@iconify/vue'
 import { ToolCaseIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { useUIStateStore } from '@/stores/uiState'
@@ -36,10 +36,7 @@ const navItems: Array<LeafNavItem | GroupNavItem> = [
   { icon: 'hugeicons:chat-01', label: 'Chat', to: '/cowork' },
   { hugeIcon: ToolCaseIcon, label: 'Tools', to: '/tools' },
   { icon: 'hugeicons:task-01', label: 'Scheduled', to: '/scheduled' },
-  { icon: 'hugeicons:puzzle', label: 'Integrations', to: '/integrations' },
   { icon: 'hugeicons:analytics-01', label: 'Cost Tracking', to: '/cost-tracking' },
-  { icon: 'hugeicons:archive', label: 'Memory', to: '/memory' },
-  { icon: 'hugeicons:sliders-horizontal', label: 'Configuration', to: '/configuration' },
   {
     icon: 'hugeicons:activity-02',
     label: 'Diagnostics',
@@ -50,15 +47,37 @@ const navItems: Array<LeafNavItem | GroupNavItem> = [
   },
 ]
 
-const visibleNavItems = computed(() =>
-  auth.sharedSession ? navItems.filter(item => 'to' in item && item.to === '/cowork') : navItems,
-)
+const settingsItems = computed<LeafNavItem[]>(() => [
+  ...(auth.sharedSession ? [] : [
+    { label: 'Connections', to: '/settings/connections' },
+  ]),
+  { label: 'Models', to: '/settings/models' },
+  ...(auth.sharedSession ? [] : [
+    { label: 'Agent', to: '/settings/agent' },
+    { label: 'Memory', to: '/settings/memory' },
+    { label: 'Gateway', to: '/settings/gateway' },
+    { label: 'Configuration', to: '/configuration' },
+  ]),
+  { label: 'Preferences', to: '/settings' },
+])
 
-const openGroups = ref<Record<string, boolean>>({
-  Diagnostics: true,
-})
+const visibleNavItems = computed<Array<LeafNavItem | GroupNavItem>>(() => [
+  ...(auth.sharedSession ? navItems.filter(item => 'to' in item && item.to === '/cowork') : navItems),
+  { icon: 'hugeicons:settings-02', label: 'Settings', children: settingsItems.value },
+])
+
+const openGroups = ref<Record<string, boolean>>({ Diagnostics: true })
+watch(() => route.path, path => {
+  if (path === '/settings' || path.startsWith('/settings/') || path === '/configuration')
+    openGroups.value.Settings = true
+}, { immediate: true })
 
 const toggleGroup = (group: string) => {
+  if (isCollapsed.value) {
+    uiStore.setLeftSidebarCollapsed(false)
+    openGroups.value[group] = true
+    return
+  }
   openGroups.value[group] = !openGroups.value[group]
 }
 
@@ -138,6 +157,8 @@ defineExpose({ focusMobileCloseButton })
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/25',
               isCollapsed ? 'justify-center !px-2' : '',
             ]"
+            :aria-label="item.label"
+            :aria-expanded="!isCollapsed && isGroupOpen(item.label)"
             :title="isCollapsed ? item.label : undefined"
             @click="toggleGroup(item.label)"
           >
@@ -163,6 +184,7 @@ defineExpose({ focusMobileCloseButton })
               v-for="child in item.children"
               :key="child.to"
               :to="child.to"
+              @click="isMobile && emit('close')"
               class="flex items-center gap-2 pl-10 pr-3 py-1.5 text-[12px] font-medium rounded-md transition-colors duration-150"
               :class="[
                 isRouteActive(child.to)
@@ -242,25 +264,6 @@ defineExpose({ focusMobileCloseButton })
       </div>
     </div>
 
-    <div class="mt-auto px-2 pb-4 pt-2">
-      <RouterLink
-        v-motion
-        :initial="{ opacity: 0, x: -10 }"
-        :enter="{ opacity: 1, x: 0, transition: { delay: 300 } }"
-        to="/settings"
-        class="flex items-center gap-3 px-3 py-2 text-[13px] font-medium rounded-md transition-colors duration-150"
-        :class="[
-          isRouteActive('/settings')
-            ? 'text-foreground'
-            : 'text-muted-foreground hover:text-foreground hover:bg-muted/25',
-          isCollapsed ? 'justify-center !px-2' : '',
-        ]"
-        :title="isCollapsed ? 'Settings' : undefined"
-      >
-        <Icon icon="hugeicons:settings-02" class="size-[18px] shrink-0" />
-        <span v-if="!isCollapsed">Settings</span>
-      </RouterLink>
-    </div>
   </aside>
 </template>
 

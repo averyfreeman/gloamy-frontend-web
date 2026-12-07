@@ -5,7 +5,9 @@ import CoworkPage from '@/pages/cowork.vue'
 import ScheduledPage from '../pages/scheduled.vue'
 import DashboardPage from '@/pages/dashboard.vue'
 import DoctorPage from '@/pages/doctor.vue'
-import IntegrationsPage from '@/pages/integrations.vue'
+import ModelsSettings from '@/pages/settings-models.vue'
+import ConnectionsSettings from '@/pages/settings-connections.vue'
+import RuntimeSettings from '@/pages/settings-runtime.vue'
 import LogsPage from '@/pages/logs.vue'
 import CostTrackingPage from '@/pages/cost-tracking.vue'
 import MemoryPage from '@/pages/memory.vue'
@@ -50,23 +52,39 @@ const routes = [
       description: 'Manage scheduled automations and routines.',
     },
   },
+  { path: '/integrations', redirect: '/settings/models' },
+  { path: '/memory', redirect: '/settings/memory' },
   {
-    path: '/integrations',
-    name: 'integrations',
-    component: IntegrationsPage,
-    meta: {
-      title: 'Integrations',
-      description: 'Connect channels, providers, and peripherals.',
-    },
+    path: '/settings/memory',
+    name: 'settings-memory',
+    component: MemoryPage,
+    meta: { title: 'Memory', description: 'Inspect conversation memory.' },
   },
   {
-    path: '/memory',
-    name: 'memory',
-    component: MemoryPage,
-    meta: {
-      title: 'Memory',
-      description: 'Inspect or purge conversation memory stores.',
-    },
+    path: '/settings/connections',
+    name: 'settings-connections',
+    component: ConnectionsSettings,
+    meta: { title: 'Connections', description: 'Review channel configuration.' },
+  },
+  {
+    path: '/settings/agent',
+    name: 'settings-agent',
+    component: RuntimeSettings,
+    props: { section: 'agent' },
+    meta: { title: 'Agent' },
+  },
+  {
+    path: '/settings/gateway',
+    name: 'settings-gateway',
+    component: RuntimeSettings,
+    props: { section: 'gateway' },
+    meta: { title: 'Gateway' },
+  },
+  {
+    path: '/settings/models',
+    name: 'settings-models',
+    component: ModelsSettings,
+    meta: { title: 'Models', description: 'Manage model credentials.', shared: true },
   },
   {
     path: '/configuration',
@@ -144,7 +162,7 @@ router.beforeEach(async (to) => {
     return { path: '/authentication', query: { redirect: to.fullPath } }
   }
 
-  if (auth.sharedSession && !['/cowork', '/authentication', '/settings'].includes(to.path)) {
+  if (auth.sharedSession && !isAuthRoute && to.path !== '/cowork' && to.path !== '/settings' && !to.meta.shared) {
     return { path: '/cowork' }
   }
 
