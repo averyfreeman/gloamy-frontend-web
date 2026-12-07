@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const openapi = { openapi: '3.1.0', info: { version: '0.4.0' } }
+const openapi = { openapi: '3.1.0', paths: {}, info: { version: '0.4.0' } }
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/openapi.json', route => route.fulfill({ json: openapi }))

@@ -6,7 +6,7 @@ const versionPattern = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/
 export const expectedApiBand = info.version.split('.').slice(0, 2).join('.')
 
 export async function verifyGatewayApi(baseUrl: string): Promise<void> {
-  let document: { openapi?: unknown; info?: { version?: unknown } } | null
+  let document: { openapi?: unknown; paths?: unknown; info?: { version?: unknown } } | null
   try {
     document = await apiFetch(baseUrl, '/api/openapi.json', {
       cache: 'no-store',
@@ -21,8 +21,16 @@ export async function verifyGatewayApi(baseUrl: string): Promise<void> {
 
   const version = document?.info?.version
   const parsed = typeof version === 'string' ? versionPattern.exec(version) : null
-  if (typeof document?.openapi !== 'string' || !document.openapi.startsWith('3.1.') || !parsed)
-    throw new Error(`The gateway did not report a valid API version. Expected ${expectedApiBand}.x.`)
+  if (
+    typeof document?.openapi !== 'string'
+    || !/^3\.1\.[0-9]+$/.test(document.openapi)
+    || typeof document.paths !== 'object'
+    || document.paths === null
+    || Array.isArray(document.paths)
+    || !parsed
+  ) {
+    throw new Error(`The gateway did not return a valid OpenAPI contract. Expected API ${expectedApiBand}.x.`)
+  }
 
   if (`${parsed[1]}.${parsed[2]}` !== expectedApiBand)
     throw new Error(`Gateway API ${version} is incompatible. This UI requires ${expectedApiBand}.x.`)

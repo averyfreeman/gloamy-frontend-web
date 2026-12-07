@@ -18,7 +18,7 @@ describe('auth store', () => {
     localStorage.clear()
     setPageUrl('http://localhost:3000/')
     fetchMock.mockReset()
-    fetchMock.mockResolvedValueOnce(Response.json({ openapi: '3.1.0', info: { version: '0.4.0' } }))
+    fetchMock.mockResolvedValueOnce(Response.json({ openapi: '3.1.0', paths: {}, info: { version: '0.4.0' } }))
     vi.stubGlobal('fetch', fetchMock)
   })
 
@@ -29,7 +29,7 @@ describe('auth store', () => {
   it('blocks stored credentials and pairing when the API minor is incompatible', async () => {
     localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
     fetchMock.mockReset()
-    fetchMock.mockImplementation(async () => Response.json({ openapi: '3.1.0', info: { version: '0.3.9' } }))
+    fetchMock.mockImplementation(async () => Response.json({ openapi: '3.1.0', paths: {}, info: { version: '0.3.9' } }))
     const auth = await createAuthStore()
 
     await auth.load()
@@ -42,7 +42,7 @@ describe('auth store', () => {
   })
 
   it.each(['0.3.9', '1.4.0', 'bad-version', undefined])('blocks incompatible or malformed API version %s', async (version) => {
-    fetchMock.mockReset().mockResolvedValueOnce(Response.json({ openapi: '3.1.0', info: { version } }))
+    fetchMock.mockReset().mockResolvedValueOnce(Response.json({ openapi: '3.1.0', paths: {}, info: { version } }))
     const auth = await createAuthStore()
     await auth.load()
     expect(auth.authState).toBe('incompatible')
@@ -51,10 +51,18 @@ describe('auth store', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
+  it('rejects a version-shaped response without OpenAPI paths', async () => {
+    fetchMock.mockReset().mockResolvedValueOnce(Response.json({ openapi: '3.1.0', info: { version: '0.4.0' } }))
+    const auth = await createAuthStore()
+    await auth.load()
+    expect(auth.authState).toBe('incompatible')
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
   it('recovers from a failed probe on a changed endpoint and accepts a different patch', async () => {
     fetchMock.mockReset()
       .mockRejectedValueOnce(new TypeError('Network unavailable'))
-      .mockResolvedValueOnce(Response.json({ openapi: '3.1.0', info: { version: '0.4.9' } }))
+      .mockResolvedValueOnce(Response.json({ openapi: '3.1.0', paths: {}, info: { version: '0.4.9' } }))
       .mockResolvedValueOnce(Response.json({ status: 'ok' }))
     localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
     const auth = await createAuthStore()
