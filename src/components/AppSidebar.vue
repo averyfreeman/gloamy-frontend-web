@@ -127,7 +127,7 @@ defineExpose({ focusMobileCloseButton })
     aria-label="Primary navigation"
   >
     <div class="px-4 h-14 shrink-0 flex items-center justify-between">
-      <span v-if="!isCollapsed" class="text-[28px] leading-none font-semibold tracking-wide text-emerald-600 sidebar-brand">GLOAMY</span>
+      <span v-if="!isCollapsed" class="text-[28px] leading-none font-semibold tracking-wide text-emerald-600 sidebar-brand">OWLY</span>
       <button
         ref="mobileCloseButton"
         type="button"

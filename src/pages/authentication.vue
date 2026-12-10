@@ -190,7 +190,7 @@ const handleLogout = async () => {
     <div class="grid h-full w-full grid-cols-1 overflow-y-auto md:grid-cols-2">
       <section class="min-w-0 flex items-center justify-center px-6 py-8 lg:px-12">
         <div class="w-full max-w-[400px] flex flex-col items-center">
-          <span class="text-[28px] leading-none font-semibold tracking-wide text-emerald-600 sidebar-brand mb-2">GLOAMY</span>
+          <span class="text-[28px] leading-none font-semibold tracking-wide text-emerald-600 sidebar-brand mb-2">OWLY</span>
           <h1 class="text-3xl font-semibold text-foreground mb-2 font-display text-center">
             {{ isAuthenticated ? 'Connected' : 'Authentication' }}
           </h1>
@@ -340,7 +340,7 @@ const handleLogout = async () => {
       <section class="min-w-0 relative overflow-hidden">
         <img
           src="/logimg.png"
-          alt="Gloamy desktop preview"
+          alt="Owly desktop preview"
           class="absolute inset-0 h-full w-full object-cover"
         >
       </section>

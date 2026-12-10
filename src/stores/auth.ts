@@ -12,9 +12,9 @@ const TOKEN_KEY = 'token'
 const BASE_URL_KEY = 'api_base_url'
 // Empty string means same-origin: requests go to /api and /pair on the page's
 // own host, which the dev server (and any reverse proxy in front of a hosted
-// build) forwards to the daemon. Set VITE_GLOAMY_API_BASE to talk to a daemon
+// build) forwards to the daemon. Set VITE_OWLY_API_BASE to talk to a daemon
 // on another origin -- that origin must then allow this one via CORS.
-export const DEFAULT_BASE_URL = (import.meta.env.VITE_GLOAMY_API_BASE as string | undefined) ?? ''
+export const DEFAULT_BASE_URL = (import.meta.env.VITE_OWLY_API_BASE as string | undefined) ?? ''
 
 export type AuthState = 'unknown' | 'checking' | 'authenticated' | 'unauthenticated' | 'unreachable' | 'incompatible'
 
@@ -331,7 +331,7 @@ export const useAuthStore = defineStore('auth', () => {
     catch (error) {
       if (error instanceof UnauthorizedError) {
         await clearToken()
-        window.dispatchEvent(new Event('gloamy-unauthorized'))
+        window.dispatchEvent(new Event('owly-unauthorized'))
       }
       throw error
     }

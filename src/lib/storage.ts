@@ -12,7 +12,7 @@
 
 type Snapshot = Record<string, unknown>
 
-const KEY_PREFIX = 'gloamy:'
+const KEY_PREFIX = 'owly:'
 
 /** localStorage is absent in private-mode/embedded contexts; degrade to memory. */
 function resolveBackend(): Pick<Storage, 'getItem' | 'setItem'> {

@@ -267,7 +267,7 @@ function formatElapsed(ms?: number): string {
         <!-- Integrated Input Card with Mascot peeking from behind -->
         <div class="w-full relative mt-12 z-0">
           <div class="absolute bottom-full left-1/2 -translate-x-1/2 w-16 translate-y-3 -z-10">
-            <img src="/gloamyowl.png" alt="Gloamy Mascot" class="w-full h-auto block" />
+            <img src="/owlyowl.png" alt="Owly Mascot" class="w-full h-auto block" />
           </div>
           <CoworkInput class="w-full relative z-10" :disabled="isSubmitting" @submit="handleUserSubmit" />
         </div>

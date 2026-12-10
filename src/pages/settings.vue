@@ -84,7 +84,7 @@ const logout = async () => {
 
 // The daemon owns this file on its own host; a browser cannot open it, so the
 // path is surfaced for the operator to open in their editor of choice.
-const CONFIG_PATH = '~/.gloamy/config.toml'
+const CONFIG_PATH = '~/.owly/config.toml'
 const configPathCopied = ref(false)
 
 async function copyConfigPath() {
@@ -96,10 +96,6 @@ async function copyConfigPath() {
   catch (error) {
     console.error('Failed to copy config path:', error)
   }
-}
-
-function openWebsite() {
-  window.open('https://www.gloamy.co', '_blank', 'noopener,noreferrer')
 }
 
 </script>
@@ -290,34 +286,6 @@ function openWebsite() {
           >
             <Icon icon="hugeicons:logout-02" class="size-[13px]" />
             Sign out device
-          </button>
-        </div>
-      </section>
-
-      <hr class="border-border/30" />
-
-      <!-- About Section -->
-      <section class="space-y-3">
-        <div class="flex items-center gap-2">
-          <Icon icon="hugeicons:information-circle" class="size-[15px] text-muted-foreground" />
-          <h2 class="text-[13px] font-medium text-muted-foreground">About</h2>
-        </div>
-        <div class="flex items-center justify-between py-2 px-1">
-          <div class="flex items-center gap-3">
-            <div class="size-8 flex items-center justify-center shrink-0">
-              <Icon icon="hugeicons:globe" class="size-[16px] text-foreground/70" />
-            </div>
-            <div>
-              <p class="text-[13px] font-medium text-foreground">Gloamy website</p>
-              <p class="text-[12px] text-muted-foreground mt-0.5">Documentation, updates, and more at gloamy.co</p>
-            </div>
-          </div>
-          <button
-            @click="openWebsite"
-            class="flex items-center gap-1.5 px-3 py-1.5 border border-border hover:border-foreground/30 text-foreground transition-colors rounded-lg text-[12px] font-medium shrink-0"
-          >
-            gloamy.co
-            <Icon icon="hugeicons:arrow-up-right-01" class="size-[13px]" />
           </button>
         </div>
       </section>

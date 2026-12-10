@@ -15,16 +15,16 @@ describe('WebStore', () => {
 
     expect(await authStore.get('token')).toBe('test-token')
     expect(await authStore.entries()).toEqual([['token', 'test-token']])
-    expect(localStorage.getItem('gloamy:auth.json')).toBe('{"token":"test-token"}')
-    expect(localStorage.getItem('gloamy:settings.json')).toBe('{"theme":"dark"}')
+    expect(localStorage.getItem('owly:auth.json')).toBe('{"token":"test-token"}')
+    expect(localStorage.getItem('owly:settings.json')).toBe('{"theme":"dark"}')
   })
 
   it('starts with an empty snapshot when persisted JSON is corrupt', async () => {
-    localStorage.setItem('gloamy:auth.json', '{invalid')
+    localStorage.setItem('owly:auth.json', '{invalid')
     const store = new WebStore('auth.json')
 
     expect(await store.get('token')).toBeNull()
     await store.set('token', 'test-token')
-    expect(localStorage.getItem('gloamy:auth.json')).toBe('{"token":"test-token"}')
+    expect(localStorage.getItem('owly:auth.json')).toBe('{"token":"test-token"}')
   })
 })

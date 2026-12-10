@@ -30,7 +30,7 @@ function resolveTauriCore(): TauriCore | undefined {
 function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   const core = resolveTauriCore()
   if (!core)
-    return Promise.reject(new Error('This command is available only in Gloamy Desktop.'))
+    return Promise.reject(new Error('This command is available only in Owly Desktop.'))
 
   return core.invoke<T>(command, args)
 }

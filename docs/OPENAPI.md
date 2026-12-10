@@ -1,4 +1,4 @@
-# Gloamy Web UI — OpenAPI Consumer & Parity Spec (`docs/openapi.json`)
+# Owly Web UI — OpenAPI Consumer & Parity Spec (`docs/openapi.json`)
 
 - **Spec File:** [`docs/openapi.json`](./openapi.json)
 - **Parity:** The table tracks a subset of the 55-operation, 46-path canonical contract; full standardized operation coverage remains in progress. Shared owner-scoped OpenAI routes are tracked separately below.
@@ -23,7 +23,7 @@ flowchart LR
     EP_CFG["/api/config, /api/memory*, /api/cron*"]
     EP_SPEC["GET /api/openapi.json"]
 
-    D["gloamy-backend Daemon"]
+    D["owly-backend Daemon"]
 
     W_AUTH --> EP_PAIR
     W_TODO -.->|"missing"| EP_AUTH
@@ -71,7 +71,7 @@ flowchart LR
 
 ## Shared owner settings
 
-Shared API-key and ChatGPT setup use the same OpenAPI document as the thin CLI. The host issues a one-time owner code through `gloamyd owner-code`; the web app exchanges it for a 15-minute token held in memory and revokes it when the settings dialog closes. The employee session remains separate and continues to authorize chat and the filtered integration catalog.
+Shared API-key and ChatGPT setup use the same OpenAPI document as the thin CLI. The host issues a one-time owner code through `owlyd owner-code`; the web app exchanges it for a 15-minute token held in memory and revokes it when the settings dialog closes. The employee session remains separate and continues to authorize chat and the filtered integration catalog.
 
 | Endpoint | Status | Web module |
 | :--- | :--- | :--- |

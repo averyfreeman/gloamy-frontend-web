@@ -212,7 +212,7 @@ async function unlockOwnerSettings() {
       await fetchModels()
   }
   catch {
-    ownerError.value = 'Owner code was rejected or expired. Run `gloamyd --config-dir <DAEMON_CONFIG_DIR> owner-code` on the host with the shared daemon config and try the new code.'
+    ownerError.value = 'Owner code was rejected or expired. Run `owlyd --config-dir <DAEMON_CONFIG_DIR> owner-code` on the host with the shared daemon config and try the new code.'
   }
   finally {
     unlockingOwner.value = false
@@ -519,7 +519,7 @@ onBeforeUnmount(() => {
             Connect with ChatGPT
           </h2>
           <p class="mt-2 max-w-prose text-sm text-muted-foreground">
-            Authorize Gloamy with your ChatGPT account. Your account credentials stay on the server.
+            Authorize Owly with your ChatGPT account. Your account credentials stay on the server.
           </p>
         </div>
         <button
@@ -543,12 +543,12 @@ onBeforeUnmount(() => {
           </h3>
           <p class="mt-2 text-sm text-muted-foreground">
             Employee sessions cannot change daemon credentials. On the daemon host, run
-            <code class="rounded bg-background px-1 py-0.5 font-mono">gloamyd --config-dir &lt;DAEMON_CONFIG_DIR&gt; owner-code</code>
+            <code class="rounded bg-background px-1 py-0.5 font-mono">owlyd --config-dir &lt;DAEMON_CONFIG_DIR&gt; owner-code</code>
             with the shared daemon's config directory, then paste the short-lived code here. Omit <code>--config-dir</code> for the default directory.
           </p>
-          <label for="gloamy-owner-code" class="mb-1.5 mt-4 block text-sm font-medium">Owner code</label>
+          <label for="owly-owner-code" class="mb-1.5 mt-4 block text-sm font-medium">Owner code</label>
           <input
-            id="gloamy-owner-code"
+            id="owly-owner-code"
             v-model="ownerCode"
             type="text"
             autocomplete="one-time-code"

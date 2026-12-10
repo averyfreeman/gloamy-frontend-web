@@ -35,7 +35,7 @@ Status meanings:
 The inventory lists every WCAG 2.2 Level A and AA success criterion. The short
 intent statements below are planning notes; the W3C text is normative.
 
-| Criterion | Level | Gloamy surfaces and verification plan | Initial status |
+| Criterion | Level | Owly surfaces and verification plan | Initial status |
 |---|---:|---|---|
 | 1.1.1 Non-text Content | A | Icons, charts, logos, status indicators, and image controls; inspect accessible names and text alternatives with a screen reader and accessibility tree. | Audit required |
 | 1.2.1 Audio-only and Video-only (Prerecorded) | A | Applies if help, tutorials, or other prerecorded media is added; verify equivalent transcript or media alternative. | Conditional |
@@ -55,7 +55,7 @@ intent statements below are planning notes; the W3C text is normative.
 | 2.2.2 Pause, Stop, Hide | A | Live logs, animated progress, and auto-updating status; provide pause/stop controls or ensure the criterion's exceptions apply. | Audit required |
 | 2.3.1 Three Flashes or Below Threshold | A | All animated and streamed UI; inspect for flashing content and verify any flashes remain below threshold. | Audit required |
 | 2.4.1 Bypass Blocks | A | Shared sidebar and repeated shell regions; provide a skip link or equivalent bypass to the route's main content. | Audit required |
-| 2.4.2 Page Titled | A | All hash routes and authentication states; verify meaningful document titles update on navigation. | Gap observed: every route uses the same document title, “Gloamy” |
+| 2.4.2 Page Titled | A | All hash routes and authentication states; verify meaningful document titles update on navigation. | Gap observed: every route uses the same document title, “Owly” |
 | 2.4.3 Focus Order | A | Route changes, drawers, dialogs, forms, and tables; trace keyboard sequence and confirm it preserves meaning and operation. | Audit required |
 | 2.4.4 Link Purpose (In Context) | A | Router links and external documentation links; review accessible name and surrounding context. | Audit required |
 | 2.5.1 Pointer Gestures | A | Canvas and any multi-point/trajectory interactions; verify a single-pointer alternative exists. | Conditional |

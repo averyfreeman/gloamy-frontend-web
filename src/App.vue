@@ -115,11 +115,11 @@ function focusMainContent() {
 }
 
 onMounted(() => {
-  window.addEventListener('gloamy-unauthorized', handleUnauthorized)
+  window.addEventListener('owly-unauthorized', handleUnauthorized)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('gloamy-unauthorized', handleUnauthorized)
+  window.removeEventListener('owly-unauthorized', handleUnauthorized)
   window.removeEventListener('keydown', handleSidebarKeydown)
   document.body.style.overflow = ''
 })

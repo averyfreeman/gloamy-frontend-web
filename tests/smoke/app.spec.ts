@@ -22,7 +22,7 @@ test('shows the pairing screen when no token is stored', async ({ page }) => {
 
 test('loads the authenticated application shell with daemon requests mocked', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
   })
 
   await page.route('**/health', route => route.fulfill({
@@ -74,7 +74,7 @@ test('loads the authenticated application shell with daemon requests mocked', as
 test('opens Models from the old bookmark and navigates Settings on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   await page.route('**/api/**', (route) => {
@@ -104,7 +104,7 @@ test('opens Models from the old bookmark and navigates Settings on a narrow scre
 
 test('opens one configuration section and searches across section names', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   await page.route('**/api/**', (route) => {
@@ -134,7 +134,7 @@ test('opens one configuration section and searches across section names', async 
 
 test('saves Memory settings through PATCH and reloads after a revision conflict', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   let finishSave: () => void = () => {}
@@ -186,7 +186,7 @@ test('saves Memory settings through PATCH and reloads after a revision conflict'
 
 test('previews shared macOS skills inside a domain profile', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   const profile = { id: 'finance', name: 'Finance', platform: 'any' }
@@ -222,7 +222,7 @@ test('previews shared macOS skills inside a domain profile', async ({ page }) =>
 
 test('starts a new domain conversation using the daemon-assigned thread', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   const profile = { id: 'strategy-operations', name: 'Strategy Operations', platform: 'any' }
@@ -260,7 +260,7 @@ test('starts a new domain conversation using the daemon-assigned thread', async 
 
 test('the selectable profile list has nine domains and omits Office Assistant', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   const profiles = [
@@ -287,7 +287,7 @@ test('the selectable profile list has nine domains and omits Office Assistant', 
 
 test('shows a portable profile example and reviewed skill guidance', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   const profile = { id: 'finance', name: 'Finance', platform: 'any' }
@@ -326,7 +326,7 @@ test('blocks credentials when the gateway API differs and reconnects to a compat
   let version = '0.3.9'
   let credentialRequests = 0
   await page.addInitScript(() => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
   })
   await page.route('**/health', route => route.fulfill({ json: { paired: true } }))
   await page.route('**/api/**', (route) => {

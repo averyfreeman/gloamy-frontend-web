@@ -1,8 +1,8 @@
-# Gloamy Vue UI
+# Owly Vue UI
 
-Gloamy Vue UI is the browser interface for the Gloamy daemon. It is maintained
+Owly Vue UI is the browser interface for the Owly daemon. It is maintained
 in its own repository. The standalone
-[Gloamy Desktop](https://github.com/averyfreeman/gloamy-frontend-desktop)
+[Owly Desktop](https://github.com/averyfreeman/owly-frontend-desktop)
 project pins this repository as a Git submodule and adds its desktop-specific
 bridge in the desktop build copy.
 
@@ -13,13 +13,13 @@ The app is built with:
 - [Tailwind CSS v4](https://tailwindcss.com/) + [reka-ui](https://reka-ui.com/) for the component layer.
 - [vue-i18n](https://vue-i18n.intlify.dev/) for localization.
 
-It is a thin client over the Gloamy daemon's REST + SSE API. All application
+It is a thin client over the Owly daemon's REST + SSE API. All application
 logic lives in the daemon; this app only renders and talks HTTP.
 
 ## Prerequisites
 
 - Node.js (see `.nvmrc`) and [pnpm](https://pnpm.io/).
-- A running Gloamy daemon. From the parent Rust repository root:
+- A running Owly daemon. From the parent Rust repository root:
 
   ```bash
   cargo run -- daemon
@@ -28,7 +28,7 @@ logic lives in the daemon; this app only renders and talks HTTP.
   The daemon listens on `http://127.0.0.1:42617` by default.
 
   The daemon can also run in Docker; see the backend repository's
-  [Docker deployment guide](https://github.com/averyfreeman/gloamy-backend/blob/main/docs/docker-deployment.md).
+  [Docker deployment guide](https://github.com/averyfreeman/owly-backend/blob/main/docs/docker-deployment.md).
 
 ## Development
 
@@ -55,11 +55,11 @@ The dev server forwards those paths to the daemon.
 Point it at a daemon on a different host or port with:
 
 ```bash
-GLOAMY_DAEMON_URL=http://192.168.1.20:42617 pnpm dev
+OWLY_DAEMON_URL=http://192.168.1.20:42617 pnpm dev
 ```
 
 To bypass the proxy entirely and call a daemon origin directly, set
-`VITE_GLOAMY_API_BASE` — that daemon must then allow this app's origin via CORS.
+`VITE_OWLY_API_BASE` — that daemon must then allow this app's origin via CORS.
 The base URL is also editable at runtime on the authentication screen and is
 persisted per browser.
 
@@ -67,7 +67,7 @@ persisted per browser.
 
 The daemon issues a pairing code; enter it on the authentication screen to
 exchange it for a bearer token. The token is stored in the browser's
-`localStorage` under the `gloamy:` key prefix, so pairing is per-browser and
+`localStorage` under the `owly:` key prefix, so pairing is per-browser and
 signing out on one browser does not affect another.
 
 ## Building

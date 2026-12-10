@@ -47,7 +47,7 @@ function submit() {
           ref="textarea"
           v-model="message"
           rows="1"
-          placeholder="Ask gloamy to complete a task for you"
+          placeholder="Ask owly to complete a task for you"
           class="w-full bg-transparent text-[15px] text-foreground placeholder:text-muted-foreground/60 outline-none resize-none min-h-[44px] max-h-[300px] leading-relaxed transition-[height] duration-200"
           :disabled="props.disabled"
           @keydown.enter.prevent="submit"

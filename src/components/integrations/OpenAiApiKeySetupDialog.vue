@@ -48,7 +48,7 @@ const statusMessage = computed(() => {
   const sourceMessage = status.value?.source === 'environment'
     ? status.value.stored
       ? 'The daemon uses an environment key. A config key is also available for removal; the environment value remains managed on the host.'
-      : 'The daemon reads this key from its environment; Gloamy cannot reveal or remove that value here.'
+      : 'The daemon reads this key from its environment; Owly cannot reveal or remove that value here.'
     : 'The key is stored in daemon configuration and encrypted at rest when secret encryption is enabled.'
   if (credentialState.value === 'configured')
     return `${sourceMessage} ChatGPT sign-in is currently selected.`
@@ -97,7 +97,7 @@ async function unlockOwnerSettings() {
     status.value = await credentialRequest<OpenAiApiCredentialStatus>('/api/integrations/openai-api/credential')
   }
   catch {
-    error.value = 'Owner code was rejected or expired. Run `gloamyd --config-dir <DAEMON_CONFIG_DIR> owner-code` on the host with the shared daemon config and try the new code.'
+    error.value = 'Owner code was rejected or expired. Run `owlyd --config-dir <DAEMON_CONFIG_DIR> owner-code` on the host with the shared daemon config and try the new code.'
   }
   finally {
     busy.value = false
@@ -212,7 +212,7 @@ onBeforeUnmount(() => {
       </div>
 
       <section v-if="ownerAccessRequired" class="space-y-3">
-        <p class="text-sm">OpenAI credentials belong to the host owner. On the daemon host, run <code class="rounded bg-muted px-1">gloamyd --config-dir &lt;DAEMON_CONFIG_DIR&gt; owner-code</code> with the shared daemon's config directory. Omit <code>--config-dir</code> for the default directory, then paste the one-time code here.</p>
+        <p class="text-sm">OpenAI credentials belong to the host owner. On the daemon host, run <code class="rounded bg-muted px-1">owlyd --config-dir &lt;DAEMON_CONFIG_DIR&gt; owner-code</code> with the shared daemon's config directory. Omit <code>--config-dir</code> for the default directory, then paste the one-time code here.</p>
         <label for="openai-owner-code" class="block text-sm font-medium">Host-owner code</label>
         <input id="openai-owner-code" v-model="ownerCode" autocomplete="one-time-code" class="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono" @keydown.enter.prevent="unlockOwnerSettings">
         <button type="button" class="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-50" :disabled="busy || !ownerCode.trim()" @click="unlockOwnerSettings">Unlock settings</button>

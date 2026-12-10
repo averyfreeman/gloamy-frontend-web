@@ -60,7 +60,7 @@ export const SCHEMA_FIELDS: Record<string, SchemaField[]> = {
   'observability': [
     { key: 'backend', description: 'Observability backend', type: 'string', default: '"none"', options: ['none', 'log', 'prometheus', 'otel'] },
     { key: 'otel_endpoint', description: 'OTLP endpoint (used when backend = "otel")', type: 'string', example: '"http://localhost:4318"' },
-    { key: 'otel_service_name', description: 'Service name reported to OTel collector', type: 'string', default: '"gloamy"' },
+    { key: 'otel_service_name', description: 'Service name reported to OTel collector', type: 'string', default: '"owly"' },
     { key: 'runtime_trace_mode', description: 'Runtime trace storage mode', type: 'string', default: '"none"', options: ['none', 'rolling', 'full'] },
     { key: 'runtime_trace_path', description: 'Runtime trace file path', type: 'string', default: '"state/runtime-trace.jsonl"' },
     { key: 'runtime_trace_max_entries', description: 'Max entries retained in rolling mode', type: 'number', default: '200' },
@@ -171,7 +171,7 @@ export const SCHEMA_FIELDS: Record<string, SchemaField[]> = {
     { key: 'https_proxy', description: 'Proxy URL for HTTPS requests', type: 'string', example: '"socks5://127.0.0.1:1080"' },
     { key: 'all_proxy', description: 'Fallback proxy URL for all schemes', type: 'string', example: '"socks5://127.0.0.1:1080"' },
     { key: 'no_proxy', description: 'No-proxy bypass list', type: 'array', example: '["localhost", "127.0.0.1"]' },
-    { key: 'scope', description: 'Proxy application scope', type: 'string', default: '"gloamy"', options: ['environment', 'gloamy', 'services'] },
+    { key: 'scope', description: 'Proxy application scope', type: 'string', default: '"owly"', options: ['environment', 'owly', 'services'] },
     { key: 'services', description: 'Service selectors when scope = "services"', type: 'array', example: '["provider.openai"]' },
   ],
   'multimodal': [

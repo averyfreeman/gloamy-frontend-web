@@ -27,7 +27,7 @@ describe('auth store', () => {
   })
 
   it('blocks stored credentials and pairing when the API minor is incompatible', async () => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
     fetchMock.mockReset()
     fetchMock.mockImplementation(async () => Response.json({ openapi: '3.1.0', paths: {}, info: { version: '0.3.9' } }))
     const auth = await createAuthStore()
@@ -64,7 +64,7 @@ describe('auth store', () => {
       .mockRejectedValueOnce(new TypeError('Network unavailable'))
       .mockResolvedValueOnce(Response.json({ openapi: '3.1.0', paths: {}, info: { version: '0.4.9' } }))
       .mockResolvedValueOnce(Response.json({ status: 'ok' }))
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
     const auth = await createAuthStore()
     await auth.load()
     expect(auth.authState).toBe('incompatible')
@@ -77,7 +77,7 @@ describe('auth store', () => {
   })
 
   it('loads a stored token and validates it with the daemon', async () => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'test-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
     fetchMock.mockResolvedValueOnce(new Response('{"status":"ok"}', { status: 200 }))
     const auth = await createAuthStore()
 
@@ -91,7 +91,7 @@ describe('auth store', () => {
   })
 
   it('clears a rejected token and completes loading as unauthenticated', async () => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'expired-token', api_base_url: 'https://daemon.example' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'expired-token', api_base_url: 'https://daemon.example' }))
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }))
     const auth = await createAuthStore()
 
@@ -101,7 +101,7 @@ describe('auth store', () => {
     expect(auth.isAuthenticated).toBe(false)
     expect(auth.authState).toBe('unauthenticated')
     expect(auth.token).toBeNull()
-    expect(JSON.parse(localStorage.getItem('gloamy:auth.json') ?? '{}')).toEqual({
+    expect(JSON.parse(localStorage.getItem('owly:auth.json') ?? '{}')).toEqual({
       token: '',
       api_base_url: 'https://daemon.example',
     })
@@ -117,14 +117,14 @@ describe('auth store', () => {
     expect(auth.isAuthenticated).toBe(true)
     expect(auth.localAccess).toBe(true)
     expect(auth.token).toBeNull()
-    expect(localStorage.getItem('gloamy:auth.json')).toBeNull()
+    expect(localStorage.getItem('owly:auth.json')).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(2)
     const [, options] = fetchMock.mock.calls[1]
     expect(new Headers(options?.headers).has('Authorization')).toBe(false)
   })
 
   it('does not probe without a token when the local UI targets a remote daemon', async () => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ api_base_url: 'https://daemon.example' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ api_base_url: 'https://daemon.example' }))
     const auth = await createAuthStore()
 
     await auth.load()
@@ -135,7 +135,7 @@ describe('auth store', () => {
   })
 
   it('falls back to local access when a saved token is rejected locally', async () => {
-    localStorage.setItem('gloamy:auth.json', JSON.stringify({ token: 'expired-token' }))
+    localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'expired-token' }))
     fetchMock
       .mockResolvedValueOnce(new Response(null, { status: 401 }))
       .mockResolvedValueOnce(new Response('{"status":"ok"}', { status: 200 }))
@@ -176,7 +176,7 @@ describe('auth store', () => {
     await auth.fetchWithAuth('/api/status')
 
     expect(auth.ownerToken).toBe('owner-secret')
-    expect(JSON.parse(localStorage.getItem('gloamy:auth.json') ?? '{}')).toEqual({})
+    expect(JSON.parse(localStorage.getItem('owly:auth.json') ?? '{}')).toEqual({})
     expect(new Headers(fetchMock.mock.calls[3]?.[1]?.headers).get('Authorization')).toBe('Bearer owner-secret')
     expect(new Headers(fetchMock.mock.calls[4]?.[1]?.headers).get('Authorization')).toBe('Bearer employee-token')
   })
