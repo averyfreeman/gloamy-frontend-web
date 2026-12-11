@@ -2,7 +2,7 @@
 
 Owly Vue UI is the browser interface for the Owly daemon. It is maintained
 in its own repository. The standalone
-[Owly Desktop](https://github.com/averyfreeman/owly-frontend-desktop)
+[Owly Desktop](https://github.com/averyfreeman/owly-desktop)
 project pins this repository as a Git submodule and adds its desktop-specific
 bridge in the desktop build copy.
 

@@ -1,18 +1,18 @@
 # AGENTS.md — Owly Frontend Web Engineering Protocol
 
-Scope: [`owly-frontend-web`](https://github.com/averyfreeman/owly-frontend-web) (Vue 3 + TypeScript + Vite SPA).
+Scope: [`owly-web`](https://github.com/averyfreeman/owly-web) (Vue 3 + TypeScript + Vite SPA).
 
 ---
 
 ## 1. Product Identity & Ecosystem Boundary
 
-`owly-frontend-web` is a **thin, standalone Vue 3 + TypeScript browser SPA** that talks exclusively to `owly-backend` over HTTP (`/api/*`), WebSocket (`/ws/chat`), and opt-in SSE (`/api/events`). It contains **zero** Rust/Tauri host code (`src-tauri/` lives in `owly-frontend-desktop`).
+`owly-web` is a **thin, standalone Vue 3 + TypeScript browser SPA** that talks exclusively to `owly-backend` over HTTP (`/api/*`), WebSocket (`/ws/chat`), and opt-in SSE (`/api/events`). It contains **zero** Rust/Tauri host code (`src-tauri/` lives in `owly-desktop`).
 
 ### The 4-Repo Owly Ecosystem
 - **`owly-backend`**: Rust API server, daemon, CLI, and canonical OpenAPI 3.1 contract (`GET /api/openapi.json` + `docs/openapi.json`).
-- **`owly-frontend-web`** (this repo): Browser SPA + runtime-guarded Tauri IPC bridge (`src/lib/desktop.ts`).
-- **`owly-frontend-desktop`**: Tauri 2 Rust desktop shell pinning this repo as its `ui/` submodule.
-- **`owly-mobile-client`**: Parallel native Android (Kotlin/Compose) and iOS (Swift/SwiftUI) monorepo.
+- **`owly-web`** (this repo): Browser SPA + runtime-guarded Tauri IPC bridge (`src/lib/desktop.ts`).
+- **`owly-desktop`**: Tauri 2 Rust desktop shell pinning this repo as its `ui/` submodule.
+- **`owly-mobile`**: Parallel native Android (Kotlin/Compose) and iOS (Swift/SwiftUI) monorepo.
 
 ---
 
