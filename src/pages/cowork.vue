@@ -271,9 +271,15 @@ function formatElapsed(ms?: number): string {
           <CoworkInput class="w-full relative z-10" :disabled="isSubmitting" @submit="handleUserSubmit" />
         </div>
 
-        <RouterLink v-if="!auth.sharedSession && !coworkStore.currentSessionId" to="/settings/agent" class="mt-3 self-start text-sm underline">
-          Choose a skill profile
-        </RouterLink>
+        <div class="mt-3 w-full flex flex-wrap items-center justify-between gap-2 text-sm">
+          <RouterLink v-if="!auth.sharedSession && !coworkStore.currentSessionId" to="/settings/agent" class="underline text-muted-foreground hover:text-foreground">
+            Choose a skill profile
+          </RouterLink>
+          <RouterLink to="/planner" class="ml-auto inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground underline">
+            <Icon icon="hugeicons:workflow-square-01" class="size-4" />
+            <span>Open Planner for multi-step goals</span>
+          </RouterLink>
+        </div>
 
         <!-- Saved Prompts Section -->
         <div class="w-full mt-10">
