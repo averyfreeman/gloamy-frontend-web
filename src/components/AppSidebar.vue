@@ -34,6 +34,7 @@ const isCollapsed = computed(() => !isMobile.value && state.value.leftSidebarCol
 const navItems: Array<LeafNavItem | GroupNavItem> = [
   { icon: 'hugeicons:dashboard-square-01', label: 'Dashboard', to: '/' },
   { icon: 'hugeicons:chat-01', label: 'Chat', to: '/cowork' },
+  { icon: 'hugeicons:workflow-square-01', label: 'Planner', to: '/planner' },
   { hugeIcon: ToolCaseIcon, label: 'Tools', to: '/tools' },
   { icon: 'hugeicons:task-01', label: 'Scheduled', to: '/scheduled' },
   { icon: 'hugeicons:analytics-01', label: 'Cost Tracking', to: '/cost-tracking' },
@@ -62,7 +63,7 @@ const settingsItems = computed<LeafNavItem[]>(() => [
 ])
 
 const visibleNavItems = computed<Array<LeafNavItem | GroupNavItem>>(() => [
-  ...(auth.sharedSession ? navItems.filter(item => 'to' in item && item.to === '/cowork') : navItems),
+  ...(auth.sharedSession ? navItems.filter(item => 'to' in item && (item.to === '/cowork' || item.to === '/planner')) : navItems),
   { icon: 'hugeicons:settings-02', label: 'Settings', children: settingsItems.value },
 ])
 

@@ -1,0 +1,244 @@
+import { apiFetch } from './api'
+
+export type TriageTier = 'auto_run' | 'auto_split' | 'overload_trim_required'
+export type AudienceScope = 'internal' | 'external'
+export type BucketId =
+  | 'engineering_code'
+  | 'business_ops'
+  | 'financials'
+  | 'legal_compliance'
+  | 'marketing_gtm'
+
+export interface AttachedSkillRef {
+  id: string
+  name: string
+  domain: string
+  tokens: number
+  has_python_cli: boolean
+}
+
+export interface AnnotatedSpan {
+  index: number
+  start_byte: number
+  end_byte: number
+  exact_text: string
+  bucket: string
+  status: 'keep' | 'cut'
+  plain_reason: string | null
+  bucket_label: string | null
+  audience: AudienceScope | null
+}
+
+export interface OmissionSpan {
+  id: string
+  span_index: number
+  start_byte: number
+  end_byte: number
+  exact_text: string
+  verbatim_verified: boolean
+  bucket: string
+  bucket_label: string
+  audience: AudienceScope
+  auto_role: string
+  plain_reason: string
+}
+
+export interface ChainStepSpec {
+  id: string
+  bucket_id: BucketId
+  title: string
+  short_label: string
+  audience: AudienceScope
+  auto_role: string
+  enabled: boolean
+  is_prerequisite: boolean
+  source_excerpts: string[]
+  compiled_prompt_markdown: string
+  attached_skills: AttachedSkillRef[]
+  attached_plugins: string[]
+  attached_mcp: string[]
+  estimated_tokens: number
+}
+
+export interface BucketSummary {
+  id: BucketId
+  label: string
+  short_label: string
+  audience: AudienceScope
+  auto_role: string
+}
+
+export interface TriageRequest {
+  prompt: string
+  role_mode?: string
+  preferred_focus?: BucketId | null
+  disabled_cut_ids?: string[]
+}
+
+export interface TriageResponse {
+  schema_version: string
+  tier: TriageTier
+  headline: string
+  subheadline: string
+  role_mode_requested: string
+  resolved_role: string
+  role_confidence: number
+  used_fallback_default: boolean
+  audience_clash: boolean
+  active_buckets: BucketSummary[]
+  active_focus_bucket: BucketId
+  estimated_total_tokens: number
+  token_cap: number
+  overload_reasons: string[]
+  spans: AnnotatedSpan[]
+  omission_spans: OmissionSpan[]
+  trimmed_prompt: string
+  suggested_chain: ChainStepSpec[]
+  catalog_backed: boolean
+}
+
+export interface WorkProductArtifact {
+  id: string
+  title: string
+  path: string | null
+  format: string
+  audience: AudienceScope
+  step_number: number
+  preview: string
+}
+
+export interface WorkProductAction {
+  step_number: number
+  kind: string
+  summary: string
+  status: string
+}
+
+export interface WorkProductSchedule {
+  id: string
+  label: string
+  schedule: string
+  source_step: number
+}
+
+export interface ObservedStepEvent {
+  step_id: string
+  step_number: number
+  title: string
+  audience: AudienceScope
+  role: string
+  status: 'done' | 'paused' | 'skipped' | 'error'
+  thread_id?: string | null
+  response_markdown: string
+  files_touched?: WorkProductArtifact[]
+  actions_performed?: WorkProductAction[]
+  scheduled_items?: WorkProductSchedule[]
+  open_items?: string[]
+}
+
+export interface WorkProductManifest {
+  schema_version: string
+  generated_at: string
+  total_steps: number
+  completed_steps: number
+  artifacts: WorkProductArtifact[]
+  changelog: WorkProductAction[]
+  scheduled_items: WorkProductSchedule[]
+  open_items: string[]
+}
+
+export interface ExecutedChainStep {
+  stepId: string
+  stepNumber: number
+  bucketId: BucketId
+  title: string
+  audience: AudienceScope
+  autoRole: string
+  status: 'running' | 'paused' | 'done' | 'error'
+  threadId?: string | null
+  model?: string
+  compiledPromptMarkdown: string
+  attachedSkills: AttachedSkillRef[]
+  attachedPlugins: string[]
+  attachedMcp: string[]
+  estimatedTokens: number
+  carriedContextNote?: string
+  responseMarkdown: string
+  errorMessage?: string
+}
+
+export const ROLE_LABELS: Record<string, string> = {
+  any: 'Auto (Smart Role)',
+  'operations-manager': 'Operations',
+  'finance-lead': 'Finance',
+  'marketing-director': 'Marketing',
+  'legal-compliance': 'Legal',
+  'engineering-lead': 'Product / Tech',
+}
+
+export function formatRoleLabel(roleId: string): string {
+  return ROLE_LABELS[roleId] ?? roleId
+}
+
+export async function requestPromptTriage(
+  baseUrl: string,
+  token: string | null,
+  req: TriageRequest,
+): Promise<TriageResponse> {
+  return apiFetch<TriageResponse>(
+    baseUrl,
+    '/api/triage',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        prompt: req.prompt,
+        role_mode: req.role_mode ?? 'any',
+        preferred_focus: req.preferred_focus ?? null,
+        disabled_cut_ids: req.disabled_cut_ids ?? [],
+      }),
+    },
+    token,
+  )
+}
+
+export async function requestWorkProduct(
+  baseUrl: string,
+  token: string | null,
+  steps: ObservedStepEvent[],
+): Promise<WorkProductManifest> {
+  return apiFetch<WorkProductManifest>(
+    baseUrl,
+    '/api/work-product',
+    {
+      method: 'POST',
+      body: JSON.stringify({ steps }),
+    },
+    token,
+  )
+}
+
+export interface ChatExecutionResult {
+  response: string
+  model: string
+  thread_id: string
+}
+
+export async function executePlannerStepChat(
+  baseUrl: string,
+  token: string | null,
+  message: string,
+  sessionId?: string | null,
+): Promise<ChatExecutionResult> {
+  return apiFetch<ChatExecutionResult>(
+    baseUrl,
+    '/api/chat',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        message,
+        ...(sessionId ? { session_id: sessionId } : {}),
+      }),
+    },
+    token,
+  )
+}

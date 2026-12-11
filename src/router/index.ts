@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import AuthenticationPage from '@/pages/authentication.vue'
 import ConfigurationPage from '@/pages/configuration.vue'
 import CoworkPage from '@/pages/cowork.vue'
+import PlannerPage from '@/pages/planner.vue'
 import ScheduledPage from '../pages/scheduled.vue'
 import DashboardPage from '@/pages/dashboard.vue'
 import DoctorPage from '@/pages/doctor.vue'
@@ -32,6 +33,16 @@ const routes = [
     meta: {
       title: 'Chat',
       description: 'Chat with the desktop agent from a dedicated workspace.',
+    },
+  },
+  {
+    path: '/planner',
+    name: 'planner',
+    component: PlannerPage,
+    meta: {
+      title: 'Planner',
+      description: 'Organize complex multi-step goals with automatic routing, chaining, and delivery summaries.',
+      shared: true,
     },
   },
   {
