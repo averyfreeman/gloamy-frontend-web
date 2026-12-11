@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const openapi = { openapi: '3.1.0', paths: {}, info: { version: '0.5.0' } }
+const openapi = { openapi: '3.1.0', paths: {}, info: { version: '0.6.0' } }
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/openapi.json', route => route.fulfill({ json: openapi }))
@@ -343,7 +343,7 @@ test('blocks credentials when the gateway API differs and reconnects to a compat
   await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
   expect(credentialRequests).toBe(0)
 
-  version = '0.5.9'
+  version = '0.6.9'
   await page.getByRole('button', { name: 'Save URL' }).click()
   await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible()
   expect(credentialRequests).toBeGreaterThan(0)

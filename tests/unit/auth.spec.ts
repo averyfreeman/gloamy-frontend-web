@@ -18,7 +18,7 @@ describe('auth store', () => {
     localStorage.clear()
     setPageUrl('http://localhost:3000/')
     fetchMock.mockReset()
-    fetchMock.mockResolvedValueOnce(Response.json({ openapi: '3.1.0', paths: {}, info: { version: '0.5.0' } }))
+    fetchMock.mockResolvedValueOnce(Response.json({ openapi: '3.1.0', paths: {}, info: { version: '0.6.0' } }))
     vi.stubGlobal('fetch', fetchMock)
   })
 
@@ -46,13 +46,13 @@ describe('auth store', () => {
     const auth = await createAuthStore()
     await auth.load()
     expect(auth.authState).toBe('incompatible')
-    expect(auth.compatibilityError).toContain('0.5.x')
-    await expect(auth.fetchWithAuth('/api/status')).rejects.toThrow('0.5.x')
+    expect(auth.compatibilityError).toContain('0.6.x')
+    await expect(auth.fetchWithAuth('/api/status')).rejects.toThrow('0.6.x')
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
   it('rejects a version-shaped response without OpenAPI paths', async () => {
-    fetchMock.mockReset().mockResolvedValueOnce(Response.json({ openapi: '3.1.0', info: { version: '0.5.0' } }))
+    fetchMock.mockReset().mockResolvedValueOnce(Response.json({ openapi: '3.1.0', info: { version: '0.6.0' } }))
     const auth = await createAuthStore()
     await auth.load()
     expect(auth.authState).toBe('incompatible')
@@ -62,7 +62,7 @@ describe('auth store', () => {
   it('recovers from a failed probe on a changed endpoint and accepts a different patch', async () => {
     fetchMock.mockReset()
       .mockRejectedValueOnce(new TypeError('Network unavailable'))
-      .mockResolvedValueOnce(Response.json({ openapi: '3.1.0', paths: {}, info: { version: '0.5.9' } }))
+      .mockResolvedValueOnce(Response.json({ openapi: '3.1.0', paths: {}, info: { version: '0.6.9' } }))
       .mockResolvedValueOnce(Response.json({ status: 'ok' }))
     localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
     const auth = await createAuthStore()
