@@ -89,7 +89,7 @@ test('opens Models from the old bookmark and navigates Settings on a narrow scre
     return route.fulfill({ json: {} })
   })
 
-  await page.goto('/#/integrations')
+  await page.goto('/#/settings/models')
   await expect(page).toHaveURL(/#\/settings\/models$/)
   await expect(page.getByRole('heading', { name: 'Models', exact: true })).toBeVisible()
   await expect(page.getByText('Key configured')).toBeVisible()

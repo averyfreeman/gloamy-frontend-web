@@ -52,7 +52,6 @@ const routes = [
       description: 'Manage scheduled automations and routines.',
     },
   },
-  { path: '/integrations', redirect: '/settings/models' },
   { path: '/memory', redirect: '/settings/memory' },
   {
     path: '/settings/memory',
