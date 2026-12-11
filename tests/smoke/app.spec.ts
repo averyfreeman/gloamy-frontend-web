@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const openapi = { openapi: '3.1.0', paths: {}, info: { version: '0.4.0' } }
+const openapi = { openapi: '3.1.0', paths: {}, info: { version: '0.5.0' } }
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/openapi.json', route => route.fulfill({ json: openapi }))
@@ -80,8 +80,8 @@ test('opens Models from the old bookmark and navigates Settings on a narrow scre
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname
     if (path === '/api/openapi.json') return route.fallback()
-    if (path === '/api/integrations') {
-      return route.fulfill({ json: { integrations: [{ id: 'openai-api', connected: true }] } })
+    if (path === '/api/providers') {
+      return route.fulfill({ json: { providers: [{ id: 'openai-api', connected: true }] } })
     }
     if (path === '/api/status') {
       return route.fulfill({ json: { channels: { Telegram: true, Discord: true, IRC: false } } })
@@ -343,7 +343,7 @@ test('blocks credentials when the gateway API differs and reconnects to a compat
   await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled()
   expect(credentialRequests).toBe(0)
 
-  version = '0.4.9'
+  version = '0.5.9'
   await page.getByRole('button', { name: 'Save URL' }).click()
   await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible()
   expect(credentialRequests).toBeGreaterThan(0)

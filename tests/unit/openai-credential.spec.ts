@@ -32,7 +32,7 @@ describe('OpenAI API credential state', () => {
     await verifyOpenAiApiCredential(request)
 
     expect(request).toHaveBeenCalledWith(
-      '/api/integrations/openai-api/credential/verify',
+      '/api/providers/openai-api/credential/verify',
       { method: 'POST' },
     )
   })

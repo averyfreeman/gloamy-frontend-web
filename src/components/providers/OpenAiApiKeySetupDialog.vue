@@ -76,7 +76,7 @@ async function loadStatus() {
   error.value = ''
   verification.value = null
   try {
-    status.value = await credentialRequest<OpenAiApiCredentialStatus>('/api/integrations/openai-api/credential')
+    status.value = await credentialRequest<OpenAiApiCredentialStatus>('/api/providers/openai-api/credential')
   }
   catch {
     error.value = 'Could not read the daemon credential status.'
@@ -94,7 +94,7 @@ async function unlockOwnerSettings() {
   try {
     await auth.exchangeOwnerCode(ownerCode.value)
     ownerCode.value = ''
-    status.value = await credentialRequest<OpenAiApiCredentialStatus>('/api/integrations/openai-api/credential')
+    status.value = await credentialRequest<OpenAiApiCredentialStatus>('/api/providers/openai-api/credential')
   }
   catch {
     error.value = 'Owner code was rejected or expired. Run `owlyd --config-dir <DAEMON_CONFIG_DIR> owner-code` on the host with the shared daemon config and try the new code.'
@@ -128,7 +128,7 @@ async function saveKey() {
   busy.value = true
   error.value = ''
   try {
-    status.value = await credentialRequest<OpenAiApiCredentialStatus>('/api/integrations/openai-api/credential', {
+    status.value = await credentialRequest<OpenAiApiCredentialStatus>('/api/providers/openai-api/credential', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ api_key: value }),
@@ -151,7 +151,7 @@ async function clearKey() {
   busy.value = true
   error.value = ''
   try {
-    status.value = await credentialRequest<OpenAiApiCredentialStatus>('/api/integrations/openai-api/credential', {
+    status.value = await credentialRequest<OpenAiApiCredentialStatus>('/api/providers/openai-api/credential', {
       method: 'DELETE',
     })
     verification.value = null

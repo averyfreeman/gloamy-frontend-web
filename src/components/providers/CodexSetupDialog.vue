@@ -254,7 +254,7 @@ async function startAuthorization() {
   verificationCode.value = null
   expiresAt.value = null
   try {
-    const flow = await codexFetch<AuthorizationFlow>('/api/integrations/openai-codex/oauth', {
+    const flow = await codexFetch<AuthorizationFlow>('/api/providers/openai-codex/oauth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
@@ -288,7 +288,7 @@ async function inspectAuthorization() {
   pollRequestController = controller
   try {
     const flow = await codexFetch<AuthorizationFlow>(
-      `/api/integrations/openai-codex/oauth/${encodeURIComponent(id)}`,
+      `/api/providers/openai-codex/oauth/${encodeURIComponent(id)}`,
       { signal: controller.signal },
     )
     if (!disposed && props.open && !controller.signal.aborted && flowId.value === id)
@@ -310,7 +310,7 @@ async function inspectAuthorization() {
 
 async function cancelAuthorization(id: string) {
   try {
-    return await codexFetch<AuthorizationFlow>(`/api/integrations/openai-codex/oauth/${encodeURIComponent(id)}`, {
+    return await codexFetch<AuthorizationFlow>(`/api/providers/openai-codex/oauth/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     })
   }
@@ -409,7 +409,7 @@ async function fetchModels() {
   modelRequestController = controller
   try {
     const response = await codexFetch<CodexModelsResponse>(
-      '/api/integrations/openai-codex/models',
+      '/api/providers/openai-codex/models',
       { signal: controller.signal },
     )
     if (disposed || !props.open || controller.signal.aborted)
@@ -446,7 +446,7 @@ async function applySelectedModel() {
   savingModel.value = true
   modelError.value = ''
   try {
-    const response = await codexFetch<ApplyModelResponse>('/api/integrations/openai-codex/model', {
+    const response = await codexFetch<ApplyModelResponse>('/api/providers/openai-codex/model', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

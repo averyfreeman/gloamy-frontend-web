@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { IntegrationCatalogEntry } from '@/components/integrations/types'
+import type { IntegrationCatalogEntry } from '@/components/providers/types'
 import { nextTick, onMounted, ref } from 'vue'
-import CodexSetupDialog from '@/components/integrations/CodexSetupDialog.vue'
-import OpenAiApiKeySetupDialog from '@/components/integrations/OpenAiApiKeySetupDialog.vue'
+import CodexSetupDialog from '@/components/providers/CodexSetupDialog.vue'
+import OpenAiApiKeySetupDialog from '@/components/providers/OpenAiApiKeySetupDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const providers = [
@@ -21,8 +21,8 @@ async function refresh() {
   loading.value = true
   failed.value = false
   try {
-    const response = await auth.fetchWithAuth<IntegrationCatalogEntry[] | { integrations: IntegrationCatalogEntry[] }>('/api/integrations')
-    entries.value = Array.isArray(response) ? response : response.integrations
+    const response = await auth.fetchWithAuth<IntegrationCatalogEntry[] | { providers: IntegrationCatalogEntry[] }>('/api/providers')
+    entries.value = Array.isArray(response) ? response : response.providers
   }
   catch {
     entries.value = []

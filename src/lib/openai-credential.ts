@@ -51,5 +51,5 @@ export function openAiApiCredentialState(
 export function verifyOpenAiApiCredential<T>(
   request: (path: string, options?: RequestInit) => Promise<T>,
 ): Promise<T> {
-  return request('/api/integrations/openai-api/credential/verify', { method: 'POST' })
+  return request('/api/providers/openai-api/credential/verify', { method: 'POST' })
 }

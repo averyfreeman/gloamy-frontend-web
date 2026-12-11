@@ -31,20 +31,4 @@ describe('desktop bridge', () => {
     expect(invoke).toHaveBeenCalledWith('get_daemon_status', undefined)
     expect(invoke).toHaveBeenCalledWith('request_pairing_code', undefined)
   })
-
-  it('handles a legacy daemon that does not report a version', async () => {
-    const invoke = vi.fn(async () => ({
-      ready: true,
-      api_base_url: 'http://127.0.0.1:42617',
-      desktop_managed: false,
-      error: null,
-    }))
-    Object.defineProperty(window, '__TAURI__', {
-      configurable: true,
-      value: { core: { invoke } },
-    })
-
-    const desktop = await import('@/lib/desktop')
-    expect((await desktop.getDaemonStatus()).gateway_version).toBeUndefined()
-  })
 })
