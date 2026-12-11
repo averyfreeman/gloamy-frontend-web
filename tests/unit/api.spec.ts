@@ -60,7 +60,7 @@ describe('apiFetch', () => {
   })
 
   it('redeems shared employee invitation codes through the session endpoint', async () => {
-    const invitation = 'zc_' + 'a'.repeat(64)
+    const invitation = 'owly_' + 'a'.repeat(64)
     fetchMock.mockResolvedValueOnce(new Response('{"token":"test-token"}', { status: 200 }))
 
     await expect(pair('https://daemon.example/', invitation)).resolves.toEqual({ token: 'test-token' })

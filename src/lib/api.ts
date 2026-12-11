@@ -77,7 +77,7 @@ export async function apiFetch<T = unknown>(
 
 export async function pair(baseUrl: string, code: string): Promise<{ token: string }> {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
-  const sharedInvitation = code.startsWith('zc_')
+  const sharedInvitation = code.startsWith('owly_')
   const path = sharedInvitation ? '/api/auth/login' : '/pair'
   const response = await fetch(`${normalizedBaseUrl}${path}`, {
     method: 'POST',

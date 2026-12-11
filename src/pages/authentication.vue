@@ -130,12 +130,12 @@ const handleAuthenticate = async () => {
   const trimmedToken = tokenInput.value.trim()
 
   if (trimmedToken && /^[a-f0-9]{64}$/i.test(trimmedToken)) {
-    error.value = 'That looks like a hashed token from config.toml. You need the plaintext bearer token (starts with zc_) from a successful /pair response.'
+    error.value = 'That looks like a hashed token from config.toml. You need the plaintext bearer token (starts with owly_) from a successful /pair response.'
     return
   }
 
   if (trimmedCode.length >= 6 && daemonPaired.value === true && !isDesktop.value) {
-    error.value = 'This daemon is already paired. Pairing codes are only available on first setup. Paste an existing bearer token (zc_...) or clear gateway.paired_tokens in config.toml and restart the daemon to re-pair.'
+    error.value = 'This daemon is already paired. Pairing codes are only available on first setup. Paste an existing bearer token (owly_...) or clear gateway.paired_tokens in config.toml and restart the daemon to re-pair.'
     return
   }
 
