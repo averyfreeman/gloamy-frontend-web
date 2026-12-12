@@ -31,4 +31,49 @@ describe('desktop bridge', () => {
     expect(invoke).toHaveBeenCalledWith('get_daemon_status', undefined)
     expect(invoke).toHaveBeenCalledWith('request_pairing_code', undefined)
   })
+
+  it('opens safe external URLs through Tauri in desktop mode and rejects unsafe schemes', async () => {
+    const invoke = vi.fn(async () => undefined)
+    Object.defineProperty(window, '__TAURI__', {
+      configurable: true,
+      value: { core: { invoke } },
+    })
+
+    const desktop = await import('@/lib/desktop')
+    await desktop.openExternalUrl('https://auth.openai.com/codex/device')
+    expect(invoke).toHaveBeenCalledWith('open_external_url', {
+      url: 'https://auth.openai.com/codex/device',
+    })
+
+    await expect(desktop.openExternalUrl('javascript:alert(1)')).rejects.toThrow(/http:\/\/ and https:\/\//)
+    await expect(desktop.openExternalUrl('file:///etc/passwd')).rejects.toThrow(/http:\/\/ and https:\/\//)
+  })
+
+  it('intercepts target=_blank external anchor clicks in desktop mode', async () => {
+    const invoke = vi.fn(async () => undefined)
+    Object.defineProperty(window, '__TAURI__', {
+      configurable: true,
+      value: { core: { invoke } },
+    })
+
+    const desktop = await import('@/lib/desktop')
+    const cleanup = desktop.installDesktopExternalLinkHandler(document)
+    const link = document.createElement('a')
+    link.href = 'https://auth.openai.com/codex/device'
+    link.target = '_blank'
+    document.body.appendChild(link)
+
+    try {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+      link.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(true)
+      expect(invoke).toHaveBeenCalledWith('open_external_url', {
+        url: 'https://auth.openai.com/codex/device',
+      })
+    }
+    finally {
+      cleanup()
+      link.remove()
+    }
+  })
 })

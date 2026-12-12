@@ -131,6 +131,54 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-block;
+    vertical-align: middle;
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    border-radius: 0.25rem;
+    border: 1.5px solid #525252;
+    background-color: #FFFFFF;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 0.72rem 0.72rem;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  }
+  input[type="checkbox"]:checked {
+    border-color: #1D4ED8;
+    background-color: #1D4ED8;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.4L6.4 11.6L12.8 4.4' stroke='%23FFFFFF' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  input[type="checkbox"]:focus-visible {
+    outline: 2px solid #2563EB;
+    outline-offset: 2px;
+  }
+  input[type="checkbox"]:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .dark input[type="checkbox"] {
+    border-color: #7DD3FC;
+    background-color: #121417;
+  }
+  .dark input[type="checkbox"]:hover:not(:disabled) {
+    border-color: #BAE6FD;
+    background-color: #181C21;
+  }
+  .dark input[type="checkbox"]:checked {
+    border-color: #7DD3FC;
+    background-color: #121417;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.4L6.4 11.6L12.8 4.4' stroke='%237DD3FC' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.35);
+  }
+  .dark input[type="checkbox"]:focus-visible {
+    outline: 2px solid #93C5FD;
+    outline-offset: 2px;
+  }
   #app, main, main > div, main > div > * {
     min-width: 0;
   }

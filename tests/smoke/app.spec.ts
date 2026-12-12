@@ -71,7 +71,7 @@ test('loads the authenticated application shell with daemon requests mocked', as
   await expect(page.getByText('Dashboard', { exact: true })).toBeVisible()
 })
 
-test('opens Models from the old bookmark and navigates Settings on a narrow screen', async ({ page }) => {
+test('opens Providers from the old /settings/models bookmark and navigates Settings on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.addInitScript(() => {
     localStorage.setItem('owly:auth.json', JSON.stringify({ token: 'test-token' }))
@@ -91,7 +91,7 @@ test('opens Models from the old bookmark and navigates Settings on a narrow scre
 
   await page.goto('/#/settings/models')
   await expect(page).toHaveURL(/#\/settings\/models$/)
-  await expect(page.getByRole('heading', { name: 'Models', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Providers', exact: true })).toBeVisible()
   await expect(page.getByText('Key configured')).toBeVisible()
   await page.getByRole('button', { name: 'Toggle navigation sidebar' }).click()
   await expect(page.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true')
@@ -122,14 +122,14 @@ test('opens one configuration section and searches across section names', async 
   await expect(page.getByRole('heading', { name: 'memory', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'gateway', exact: true })).toHaveCount(0)
   await page.getByLabel('Memory backend').selectOption('markdown')
-  await page.getByRole('link', { name: 'Models', exact: true }).click()
+  await page.getByRole('link', { name: 'Providers', exact: true }).click()
   const discard = page.getByRole('dialog', { name: 'Discard unsaved changes?' })
   await discard.getByRole('button', { name: 'Keep editing' }).click()
   await expect(page).toHaveURL(/#\/configuration$/)
   await expect(page.getByLabel('Memory backend')).toHaveValue('markdown')
-  await page.getByRole('link', { name: 'Models', exact: true }).click()
+  await page.getByRole('link', { name: 'Providers', exact: true }).click()
   await discard.getByRole('button', { name: 'Discard changes' }).click()
-  await expect(page).toHaveURL(/#\/settings\/models$/)
+  await expect(page).toHaveURL(/#\/settings\/providers$/)
 })
 
 test('saves Memory settings through PATCH and reloads after a revision conflict', async ({ page }) => {
@@ -177,7 +177,7 @@ test('saves Memory settings through PATCH and reloads after a revision conflict'
   await page.getByLabel('Stored backend').selectOption('markdown')
   await page.getByRole('button', { name: 'Save backend' }).click()
   await expect.poll(() => saveStarted).toBe(true)
-  await page.getByRole('link', { name: 'Models', exact: true }).click()
+  await page.getByRole('link', { name: 'Providers', exact: true }).click()
   await expect(page).toHaveURL(/#\/settings\/memory$/)
   await expect(page.getByRole('dialog', { name: 'Discard unsaved changes?' })).toHaveCount(0)
   finishSave()

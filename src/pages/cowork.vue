@@ -193,9 +193,10 @@ async function handleUserSubmit(text: string) {
   try {
     const response = await auth.fetchWithAuth<ApiChatResponse>('/api/chat', {
       method: 'POST',
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         message: text,
-        session_id: submittedThread
+        session_id: submittedThread,
+        ...(coworkStore.reasoningEffort ? { reasoning_effort: coworkStore.reasoningEffort } : {}),
       }),
     })
 
@@ -268,7 +269,13 @@ function formatElapsed(ms?: number): string {
           <div class="absolute bottom-full left-1/2 -translate-x-1/2 w-16 translate-y-3 -z-10">
             <img src="/owlyowl.png" alt="Owly Mascot" class="w-full h-auto block" />
           </div>
-          <CoworkInput class="w-full relative z-10" :disabled="isSubmitting" @submit="handleUserSubmit" />
+          <CoworkInput
+            v-model="coworkStore.draftMessage"
+            v-model:reasoning-effort="coworkStore.reasoningEffort"
+            class="w-full relative z-10"
+            :disabled="isSubmitting"
+            @submit="handleUserSubmit"
+          />
         </div>
 
         <div class="mt-3 w-full flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -421,7 +428,13 @@ function formatElapsed(ms?: number): string {
       <!-- Sticky Input Area -->
       <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background to-transparent pt-10 pb-6 px-6">
         <div class="w-full max-w-[760px] mx-auto">
-          <CoworkInput class="w-full" :disabled="isSubmitting" @submit="handleUserSubmit" />
+          <CoworkInput
+            v-model="coworkStore.draftMessage"
+            v-model:reasoning-effort="coworkStore.reasoningEffort"
+            class="w-full"
+            :disabled="isSubmitting"
+            @submit="handleUserSubmit"
+          />
         </div>
       </div>
     </div>

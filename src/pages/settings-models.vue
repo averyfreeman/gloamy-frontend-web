@@ -2,6 +2,7 @@
 import type { IntegrationCatalogEntry } from '@/components/providers/types'
 import { nextTick, onMounted, ref } from 'vue'
 import CodexSetupDialog from '@/components/providers/CodexSetupDialog.vue'
+import CodexUsagePanel from '@/components/providers/CodexUsagePanel.vue'
 import OpenAiApiKeySetupDialog from '@/components/providers/OpenAiApiKeySetupDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -61,9 +62,9 @@ onMounted(refresh)
 
 <template>
   <div class="mx-auto w-full max-w-3xl space-y-5 p-6">
-    <h1 class="text-xl font-semibold">Models</h1>
+    <h1 class="text-xl font-semibold">Providers</h1>
     <div v-if="failed" class="flex flex-wrap items-center gap-3">
-      <p role="alert" class="text-sm text-destructive">Could not load model connection status.</p>
+      <p role="alert" class="text-sm text-destructive">Could not load provider connection status.</p>
       <button type="button" class="rounded-md border px-3 py-1 text-sm" @click="refresh">Retry</button>
     </div>
     <section v-for="provider in providers" :key="provider.id" class="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4">
@@ -76,6 +77,7 @@ onMounted(refresh)
         {{ provider.action }}
       </button>
     </section>
+    <CodexUsagePanel />
     <OpenAiApiKeySetupDialog v-if="selected === 'openai-api'" open :connected="Boolean(entry('openai-api')?.connected)" @close="close" @connected="refresh" />
     <CodexSetupDialog v-if="selected === 'openai-codex'" open :connected="Boolean(entry('openai-codex')?.connected)" @close="close" @connected="refresh" />
   </div>

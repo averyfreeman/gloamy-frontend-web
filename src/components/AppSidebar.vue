@@ -3,28 +3,21 @@ import { Icon } from '@iconify/vue'
 import { ToolCaseIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/vue'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { useUIStateStore } from '@/stores/uiState'
-import { useCoworkStore } from '@/stores/cowork'
 import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{ mobileOpen: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const route = useRoute()
-const router = useRouter()
 const uiStore = useUIStateStore()
-const coworkStore = useCoworkStore()
 const auth = useAuthStore()
 const { state } = storeToRefs(uiStore)
 const mobileCloseButton = ref<HTMLButtonElement | null>(null)
 const isMobile = useMediaQuery('(max-width: 767px)')
-
-onMounted(() => {
-  coworkStore.fetchHistory()
-})
 
 type LeafNavItem = { icon?: string; hugeIcon?: object; label: string; to: string }
 type GroupNavItem = { icon: string; label: string; children: LeafNavItem[] }
@@ -34,6 +27,7 @@ const isCollapsed = computed(() => !isMobile.value && state.value.leftSidebarCol
 const navItems: Array<LeafNavItem | GroupNavItem> = [
   { icon: 'hugeicons:dashboard-square-01', label: 'Dashboard', to: '/' },
   { icon: 'hugeicons:chat-01', label: 'Chat', to: '/cowork' },
+  { icon: 'hugeicons:clock-01', label: 'History', to: '/history' },
   { icon: 'hugeicons:workflow-square-01', label: 'Planner', to: '/planner' },
   { hugeIcon: ToolCaseIcon, label: 'Tools', to: '/tools' },
   { icon: 'hugeicons:task-01', label: 'Scheduled', to: '/scheduled' },
@@ -52,7 +46,7 @@ const settingsItems = computed<LeafNavItem[]>(() => [
   ...(auth.sharedSession ? [] : [
     { label: 'Connections', to: '/settings/connections' },
   ]),
-  { label: 'Models', to: '/settings/models' },
+  { label: 'Providers', to: '/settings/providers' },
   ...(auth.sharedSession ? [] : [
     { label: 'Agent', to: '/settings/agent' },
     { label: 'Memory', to: '/settings/memory' },
@@ -63,7 +57,9 @@ const settingsItems = computed<LeafNavItem[]>(() => [
 ])
 
 const visibleNavItems = computed<Array<LeafNavItem | GroupNavItem>>(() => [
-  ...(auth.sharedSession ? navItems.filter(item => 'to' in item && (item.to === '/cowork' || item.to === '/planner')) : navItems),
+  ...(auth.sharedSession
+    ? navItems.filter(item => 'to' in item && (item.to === '/cowork' || item.to === '/history' || item.to === '/planner'))
+    : navItems),
   { icon: 'hugeicons:settings-02', label: 'Settings', children: settingsItems.value },
 ])
 
@@ -92,22 +88,12 @@ const isGroupNavItem = (item: LeafNavItem | GroupNavItem): item is GroupNavItem 
 
 const getNavItemKey = (item: LeafNavItem | GroupNavItem) => (isGroupNavItem(item) ? `group-${item.label}` : item.to)
 
-const historyItems = computed(() => coworkStore.sessions)
-
-function selectSession(sessionId?: string) {
-  void router.push({ path: '/cowork', query: sessionId ? { thread: sessionId } : {} })
-  if (isMobile.value) {
-    emit('close')
-  }
-}
-
 async function focusMobileCloseButton() {
   await nextTick()
   mobileCloseButton.value?.focus()
 }
 
 defineExpose({ focusMobileCloseButton })
-
 </script>
 
 <template>
@@ -127,8 +113,20 @@ defineExpose({ focusMobileCloseButton })
     :aria-modal="isMobile && props.mobileOpen ? 'true' : undefined"
     aria-label="Primary navigation"
   >
-    <div class="px-4 h-14 shrink-0 flex items-center justify-between">
-      <span v-if="!isCollapsed" class="text-[28px] leading-none font-semibold tracking-wide text-emerald-600 sidebar-brand">OWLY</span>
+    <div class="px-4 h-14 shrink-0 flex items-center justify-between" :class="isCollapsed ? 'justify-center px-2' : ''">
+      <RouterLink
+        to="/"
+        class="inline-flex items-center gap-2.5 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        aria-label="Owly home"
+      >
+        <img
+          src="/owly-icon.png"
+          alt=""
+          aria-hidden="true"
+          class="size-8 shrink-0 object-contain"
+        >
+        <span v-if="!isCollapsed" class="text-[26px] leading-none font-semibold tracking-wide text-emerald-600 sidebar-brand">OWLY</span>
+      </RouterLink>
       <button
         ref="mobileCloseButton"
         type="button"
@@ -140,7 +138,7 @@ defineExpose({ focusMobileCloseButton })
       </button>
     </div>
 
-    <nav class="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-2" aria-label="Main menu">
+    <nav class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-4" aria-label="Main menu">
       <template v-for="(item, i) in visibleNavItems" :key="getNavItemKey(item)">
         <div
           v-if="isGroupNavItem(item)"
@@ -208,11 +206,12 @@ defineExpose({ focusMobileCloseButton })
           class="flex items-center gap-3 px-3 py-2 text-[13px] font-medium rounded-md transition-colors duration-150"
           :class="[
             isRouteActive(item.to)
-              ? 'text-foreground'
+              ? 'text-foreground bg-muted/25'
               : 'text-muted-foreground hover:text-foreground hover:bg-muted/25',
             isCollapsed ? 'justify-center !px-2' : '',
           ]"
           :title="isCollapsed ? item.label : undefined"
+          @click="isMobile && emit('close')"
         >
           <HugeiconsIcon
             v-if="item.hugeIcon"
@@ -227,44 +226,6 @@ defineExpose({ focusMobileCloseButton })
         </RouterLink>
       </template>
     </nav>
-
-    <div class="mt-8 flex flex-col px-2">
-      <div
-        v-if="!isCollapsed"
-        v-motion
-        :initial="{ opacity: 0 }"
-        :enter="{ opacity: 1, transition: { delay: 300 } }"
-        class="flex items-center justify-between px-3 mb-2"
-      >
-        <span class="text-[14px] font-medium text-muted-foreground/80">History</span>
-        <button type="button" class="rounded p-1 hover:bg-muted/40" aria-label="New chat" @click="selectSession()">
-          <Icon icon="hugeicons:add-01" class="size-4" aria-hidden="true" />
-        </button>
-      </div>
-
-      <div class="flex flex-col gap-0.5">
-        <button
-          v-for="(item, i) in historyItems"
-          :key="item.id"
-          v-motion
-          :initial="{ opacity: 0, x: -10 }"
-          :enter="{ opacity: 1, x: 0, transition: { delay: 350 + i * 30 } }"
-          class="flex items-center gap-3 px-3 py-2 text-[13px] font-medium rounded-md transition-colors duration-150 w-full"
-          :class="[
-            isCollapsed ? 'justify-center !px-2' : '',
-            coworkStore.currentSessionId === item.id 
-              ? 'text-foreground bg-muted/25' 
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted/25'
-          ]"
-          :title="isCollapsed ? item.label : undefined"
-          @click="selectSession(item.id)"
-        >
-          <Icon :icon="item.icon" class="size-4 shrink-0" />
-          <span v-if="!isCollapsed" class="truncate">{{ item.label }}</span>
-        </button>
-      </div>
-    </div>
-
   </aside>
 </template>
 

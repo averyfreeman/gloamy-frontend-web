@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { Icon } from '@iconify/vue'
 import GuidedPlanner from '@/components/planner/GuidedPlanner.vue'
 import WorkProductResults from '@/components/planner/WorkProductResults.vue'
+import ReasoningEffortSelect from '@/components/ReasoningEffortSelect.vue'
+import type { ReasoningEffortLevel } from '@/lib/reasoning'
 import { useAuthStore } from '@/stores/auth'
+import { usePlannerStore, type GuidedStep } from '@/stores/planner'
 import {
   executePlannerStepChat,
   formatRoleLabel,
+  MANUAL_ROLE_OPTIONS,
   requestPromptTriage,
   requestWorkProduct,
   ROLE_LABELS,
@@ -14,37 +19,39 @@ import {
   type ChainStepSpec,
   type ExecutedChainStep,
   type ObservedStepEvent,
-  type TriageResponse,
-  type WorkProductManifest,
 } from '@/lib/triage'
 
 const auth = useAuthStore()
+const plannerStore = usePlannerStore()
 
-const mode = ref<'guided' | 'expert'>('guided')
-const devInspectorOpen = ref(false)
-const roleMode = ref<string>('any')
-const rawPrompt = ref('')
-const preferredFocus = ref<BucketId | null>(null)
-const disabledCutIds = ref<string[]>([])
-
-const triage = ref<TriageResponse | null>(null)
-const isTriaging = ref(false)
-const triageError = ref<string | null>(null)
-
-const chainSteps = ref<ChainStepSpec[]>([])
-const executedSteps = ref<ExecutedChainStep[]>([])
-const remainingQueue = ref<ChainStepSpec[]>([])
-const isRunningChain = ref(false)
-const workProduct = ref<WorkProductManifest | null>(null)
-const expertShowResults = ref(false)
-const expandedExpertPromptIds = ref<string[]>([])
+const {
+  mode,
+  devInspectorOpen,
+  roleMode,
+  reasoningEffort,
+  rawPrompt,
+  preferredFocus,
+  disabledCutIds,
+  guidedStep,
+  triage,
+  isTriaging,
+  triageError,
+  triageRevision,
+  chainSteps,
+  executedSteps,
+  remainingQueue,
+  isRunningChain,
+  workProduct,
+  expertShowResults,
+  expandedExpertPromptIds,
+} = storeToRefs(plannerStore)
 
 const debugJson = computed(() => (triage.value ? JSON.stringify(triage.value, null, 2) : '{}'))
 
 async function runTriage() {
   if (!rawPrompt.value.trim()) return
+  plannerStore.prepareForFreshTriage()
   isTriaging.value = true
-  triageError.value = null
   try {
     const res = await requestPromptTriage(auth.baseUrl, auth.token, {
       prompt: rawPrompt.value,
@@ -54,6 +61,7 @@ async function runTriage() {
     })
     triage.value = res
     chainSteps.value = res.suggested_chain.map(s => ({ ...s }))
+    triageRevision.value += 1
   }
   catch (err) {
     triageError.value = err instanceof Error ? err.message : 'Unable to analyze prompt.'
@@ -64,9 +72,39 @@ async function runTriage() {
 }
 
 function handleUpdatePrompt(val: string) {
-  rawPrompt.value = val
-  preferredFocus.value = null
-  disabledCutIds.value = []
+  plannerStore.updatePrompt(val)
+}
+
+function handleUpdateRoleMode(nextRole: string) {
+  plannerStore.setRoleMode(nextRole)
+}
+
+function handleUpdateReasoningEffort(nextEffort: ReasoningEffortLevel | '') {
+  plannerStore.setReasoningEffort(nextEffort)
+}
+
+function handleUpdateStep(nextStep: GuidedStep) {
+  guidedStep.value = nextStep
+}
+
+function handleEditManually() {
+  plannerStore.returnToManualEdit()
+}
+
+async function handleRerunWithRole(nextRole: string) {
+  plannerStore.setRoleMode(nextRole)
+  if (!rawPrompt.value.trim())
+    return
+  await runTriage()
+  if (triage.value && chainSteps.value.length > 0) {
+    if (nextRole !== 'any' || triage.value.tier === 'auto_run') {
+      guidedStep.value = 3
+      await handleTrimAndRunFirst()
+    }
+    else {
+      guidedStep.value = 2
+    }
+  }
 }
 
 async function handleSetFocus(bucketId: BucketId) {
@@ -161,7 +199,7 @@ async function runStepsSequentially(stepsToRun: ChainStepSpec[]) {
     // Carry forward compact summary from preceding compatible step (never leak confidential internal financials into external copy)
     const prevDone = [...executedSteps.value]
       .reverse()
-      .find(s => s.status === 'done' && (nextStep.audience === 'internal' || s.bucketId === 'engineering_code'))
+      .find(s => s.status === 'done' && (nextStep.audience === 'internal' || s.bucketId === 'engineering-analytics'))
 
     const carriedContextBlock = prevDone
       ? `\n\n## Prior Step Context (${prevDone.title})\n${prevDone.responseMarkdown.slice(0, 1200)}`
@@ -188,7 +226,13 @@ async function runStepsSequentially(stepsToRun: ChainStepSpec[]) {
     executedSteps.value = [...executedSteps.value, entry]
 
     try {
-      const chatRes = await executePlannerStepChat(auth.baseUrl, auth.token, finalPrompt)
+      const chatRes = await executePlannerStepChat(
+        auth.baseUrl,
+        auth.token,
+        finalPrompt,
+        null,
+        reasoningEffort.value || null,
+      )
       executedSteps.value = executedSteps.value.map(item =>
         item.stepId === nextStep.id
           ? {
@@ -239,15 +283,7 @@ async function handleContinueAfterError() {
 }
 
 function handleResetAll() {
-  triage.value = null
-  triageError.value = null
-  chainSteps.value = []
-  executedSteps.value = []
-  remainingQueue.value = []
-  workProduct.value = null
-  expertShowResults.value = false
-  preferredFocus.value = null
-  disabledCutIds.value = []
+  plannerStore.resetAll()
 }
 
 function toggleExpertPrompt(id: string) {
@@ -305,6 +341,10 @@ function toggleExpertPrompt(id: string) {
         <GuidedPlanner
           v-if="mode === 'guided'"
           :raw-prompt="rawPrompt"
+          :role-mode="roleMode"
+          :reasoning-effort="reasoningEffort"
+          :step="guidedStep"
+          :triage-revision="triageRevision"
           :triage="triage"
           :is-triaging="isTriaging"
           :triage-error="triageError"
@@ -313,7 +353,12 @@ function toggleExpertPrompt(id: string) {
           :is-running-chain="isRunningChain"
           :work-product="workProduct"
           @update:raw-prompt="handleUpdatePrompt"
+          @update:role-mode="handleUpdateRoleMode"
+          @update:reasoning-effort="handleUpdateReasoningEffort"
+          @update:step="handleUpdateStep"
           @analyze-prompt="runTriage"
+          @edit-manually="handleEditManually"
+          @rerun-with-role="handleRerunWithRole"
           @set-focus="handleSetFocus"
           @toggle-cut="handleToggleCut"
           @move-step="handleMoveStep"
@@ -344,16 +389,35 @@ function toggleExpertPrompt(id: string) {
                 class="w-full resize-none bg-transparent text-sm leading-relaxed outline-none"
                 @input="handleUpdatePrompt(($event.target as HTMLTextAreaElement).value)"
               />
-              <div class="flex items-center justify-between border-t border-border/50 pt-2.5">
-                <span class="text-[11px] text-muted-foreground">Expert Chat View · Automatic role &amp; step orchestration</span>
+              <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <select
+                    :value="roleMode"
+                    aria-label="Manually select role"
+                    class="h-9 rounded-xl border border-border bg-background px-3 text-xs font-medium text-foreground outline-none focus:border-primary"
+                    @change="handleUpdateRoleMode(($event.target as HTMLSelectElement).value)"
+                  >
+                    <option value="any">Manually select role</option>
+                    <option v-for="opt in MANUAL_ROLE_OPTIONS" :key="opt.id" :value="opt.id">
+                      {{ opt.label }}
+                    </option>
+                  </select>
+
+                  <ReasoningEffortSelect
+                    :model-value="reasoningEffort"
+                    aria-label="Planner reasoning effort"
+                    @update:model-value="handleUpdateReasoningEffort"
+                  />
+                </div>
                 <button
                   type="button"
+                  data-testid="expert-send-prompt"
                   class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-40"
                   :disabled="!rawPrompt.trim() || isTriaging"
                   @click="runTriage"
                 >
                   <Icon v-if="isTriaging" icon="hugeicons:loading-03" class="size-3.5 animate-spin" />
-                  <span>{{ isTriaging ? 'Analyzing…' : 'Analyze & Plan' }}</span>
+                  <span>{{ isTriaging ? 'Analyzing…' : 'Send Prompt' }}</span>
                 </button>
               </div>
             </div>
@@ -403,7 +467,7 @@ function toggleExpertPrompt(id: string) {
                 >
                   <div class="flex items-center justify-between gap-2">
                     <label class="flex items-center gap-2 font-semibold cursor-pointer">
-                      <input type="checkbox" class="accent-primary" :checked="st.enabled" @change="handleToggleStep(st.id)">
+                      <input type="checkbox" class="size-4 cursor-pointer" :checked="st.enabled" @change="handleToggleStep(st.id)">
                       <span>#{{ idx + 1 }} {{ st.title }}</span>
                       <span class="rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">{{ formatRoleLabel(st.auto_role) }}</span>
                     </label>
@@ -427,9 +491,22 @@ function toggleExpertPrompt(id: string) {
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="text-sm font-semibold">Step {{ res.stepNumber }}: {{ res.title }}</span>
-                <button type="button" class="text-[11px] text-muted-foreground underline" @click="toggleExpertPrompt(`res-${res.stepId}`)">
-                  {{ expandedExpertPromptIds.includes(`res-${res.stepId}`) ? 'Hide' : 'View' }} sent prompt
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="text-[11px] text-muted-foreground underline" @click="toggleExpertPrompt(`res-${res.stepId}`)">
+                    {{ expandedExpertPromptIds.includes(`res-${res.stepId}`) ? 'Hide' : 'View' }} sent prompt &amp; abilities
+                  </button>
+                  <select
+                    :value="roleMode"
+                    aria-label="Manually select role"
+                    class="rounded-lg border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground outline-none focus:border-primary"
+                    @change="handleRerunWithRole(($event.target as HTMLSelectElement).value)"
+                  >
+                    <option value="any">Manually select role</option>
+                    <option v-for="opt in MANUAL_ROLE_OPTIONS" :key="opt.id" :value="opt.id">
+                      {{ opt.label }}
+                    </option>
+                  </select>
+                </div>
               </div>
               <pre v-if="expandedExpertPromptIds.includes(`res-${res.stepId}`)" class="overflow-x-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-2.5 font-mono text-[11px]">{{ res.compiledPromptMarkdown }}</pre>
               <div v-if="res.status === 'running'" class="text-xs text-muted-foreground">Running…</div>
@@ -467,7 +544,7 @@ function toggleExpertPrompt(id: string) {
             <select
               v-model="roleMode"
               class="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none"
-              @change="rawPrompt.trim() && runTriage()"
+              @change="rawPrompt.trim() && handleRerunWithRole(roleMode)"
             >
               <option v-for="(label, id) in ROLE_LABELS" :key="id" :value="id">{{ label }}</option>
             </select>

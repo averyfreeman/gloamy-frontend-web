@@ -2,6 +2,8 @@
 import { onMounted, onUnmounted, ref, computed } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { Icon } from '@iconify/vue'
+import { useI18n } from 'vue-i18n'
+import { isDesktopApp, requestPairingCode } from '@/lib/desktop'
 import { useAuthStore } from '@/stores/auth'
 import type { StatusResponse, CostSummary } from '@/lib/types'
 
@@ -20,6 +22,7 @@ const TIMELINE_REFRESH_INTERVAL_MS = 60_000
 const MAX_VISIBLE_TREND_POINTS = 90
 
 const auth = useAuthStore()
+const { t } = useI18n()
 const status = ref<StatusResponse | null>(null)
 const cost = ref<CostSummary | null>(null)
 const trendHistory = useLocalStorage<TrendPoint[]>(TREND_HISTORY_KEY, [])
@@ -27,6 +30,40 @@ const refreshTimer = ref<number | null>(null)
 const trendRefreshTimer = ref<number | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
+const pairingCode = ref('')
+const pairingCopied = ref(false)
+const pairingError = ref('')
+const requestingPairingCode = ref(false)
+const isDesktopManaged = computed(() => auth.desktopRuntime?.desktop_managed === true)
+
+async function handleRequestPairingCode() {
+  if (requestingPairingCode.value) return
+  requestingPairingCode.value = true
+  pairingCode.value = ''
+  pairingError.value = ''
+  pairingCopied.value = false
+  try {
+    pairingCode.value = await requestPairingCode()
+  }
+  catch (err) {
+    pairingError.value = err instanceof Error ? err.message : t('desktop.recoveryUnavailable')
+  }
+  finally {
+    requestingPairingCode.value = false
+  }
+}
+
+async function copyPairingCode() {
+  if (!pairingCode.value) return
+  try {
+    await navigator.clipboard.writeText(pairingCode.value)
+    pairingCopied.value = true
+    setTimeout(() => { pairingCopied.value = false }, 1600)
+  }
+  catch (err) {
+    pairingError.value = err instanceof Error ? err.message : t('desktop.copyFailed')
+  }
+}
 
 function isCostSummary(value: unknown): value is CostSummary {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -326,6 +363,45 @@ onUnmounted(() => {
               <span class="text-[12px]" :class="trendClass">{{ Math.abs(trendChangePercent).toFixed(1) }}%{{ trendChangePercent >= 0 ? '↑' : '↓' }}</span>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- Desktop Pairing Code Card -->
+      <section v-if="isDesktopApp && isDesktopManaged" data-testid="dashboard-pairing-card">
+        <div class="p-4 rounded-lg border border-border/50 bg-card/20 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-1.5 text-[12px] text-muted-foreground mb-0.5">
+                <Icon icon="hugeicons:key-01" class="size-3.5" />
+                <span>{{ t('desktop.recoveryAction') }}</span>
+              </div>
+              <p class="text-[12.5px] text-muted-foreground">
+                {{ t('desktop.recoveryHelp') }}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="request-pairing-code"
+              :disabled="requestingPairingCode"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/70 px-3 py-1.5 text-[12px] font-medium text-foreground hover:border-foreground/30 hover:bg-muted/40 transition-colors disabled:opacity-50 shrink-0"
+              @click="handleRequestPairingCode"
+            >
+              <Icon v-if="requestingPairingCode" icon="hugeicons:loading-03" class="size-3.5 animate-spin" />
+              <span>{{ t('desktop.requestPairingCode') }}</span>
+            </button>
+          </div>
+
+          <div v-if="pairingCode" class="flex items-center gap-2 rounded-xl border border-border bg-muted/20 p-3">
+            <code class="flex-1 text-center font-mono text-lg tracking-[0.3em] text-foreground">{{ pairingCode }}</code>
+            <button
+              type="button"
+              class="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted/30"
+              @click="copyPairingCode"
+            >
+              {{ pairingCopied ? 'Copied' : t('desktop.copyCode') }}
+            </button>
+          </div>
+          <p v-if="pairingError" role="alert" class="text-xs text-destructive">{{ pairingError }}</p>
         </div>
       </section>
 

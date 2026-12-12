@@ -50,3 +50,59 @@ export function getKeepDaemonRunning(): Promise<boolean> {
 export function setKeepDaemonRunning(keepRunning: boolean): Promise<void> {
   return invoke<void>('set_keep_daemon_running', { keepRunning })
 }
+
+export function isSafeExternalHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  }
+  catch {
+    return false
+  }
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!isSafeExternalHttpUrl(url))
+    throw new Error('Only http:// and https:// URLs can be opened externally.')
+
+  const core = resolveTauriCore()
+  if (core) {
+    await core.invoke<void>('open_external_url', { url })
+    return
+  }
+
+  if (typeof window !== 'undefined')
+    window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+export function installDesktopExternalLinkHandler(targetDocument: Document | undefined = typeof document === 'undefined' ? undefined : document): () => void {
+  if (!targetDocument || !resolveTauriCore())
+    return () => {}
+
+  const onClick = (event: MouseEvent) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return
+
+    const target = event.target as HTMLElement | null
+    const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null
+    if (!anchor)
+      return
+
+    const href = anchor.getAttribute('href')?.trim()
+    if (!href || !isSafeExternalHttpUrl(href))
+      return
+
+    const isBlankTarget = anchor.target === '_blank'
+    const isDifferentOrigin = typeof window !== 'undefined' && new URL(href).origin !== window.location.origin
+    if (!isBlankTarget && !isDifferentOrigin)
+      return
+
+    event.preventDefault()
+    void openExternalUrl(href).catch((err) => {
+      console.warn('Failed to open external URL in desktop shell:', err)
+    })
+  }
+
+  targetDocument.addEventListener('click', onClick)
+  return () => targetDocument.removeEventListener('click', onClick)
+}

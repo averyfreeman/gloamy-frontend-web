@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import AuthenticationPage from '@/pages/authentication.vue'
 import ConfigurationPage from '@/pages/configuration.vue'
 import CoworkPage from '@/pages/cowork.vue'
+import HistoryPage from '@/pages/history.vue'
 import PlannerPage from '@/pages/planner.vue'
 import ScheduledPage from '../pages/scheduled.vue'
 import DashboardPage from '@/pages/dashboard.vue'
@@ -33,6 +34,16 @@ const routes = [
     meta: {
       title: 'Chat',
       description: 'Chat with the desktop agent from a dedicated workspace.',
+    },
+  },
+  {
+    path: '/history',
+    name: 'history',
+    component: HistoryPage,
+    meta: {
+      title: 'History',
+      description: 'Browse, search, and copy excerpts from past conversations.',
+      shared: true,
     },
   },
   {
@@ -91,10 +102,11 @@ const routes = [
     meta: { title: 'Gateway' },
   },
   {
-    path: '/settings/models',
+    path: '/settings/providers',
+    alias: '/settings/models',
     name: 'settings-models',
     component: ModelsSettings,
-    meta: { title: 'Models', description: 'Manage model credentials.', shared: true },
+    meta: { title: 'Providers', description: 'Manage inference provider credentials.', shared: true },
   },
   {
     path: '/configuration',

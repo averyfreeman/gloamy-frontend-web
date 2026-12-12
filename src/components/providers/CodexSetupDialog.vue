@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import ReasoningEffortSelect from '@/components/ReasoningEffortSelect.vue'
+import type { ReasoningEffortLevel } from '@/lib/reasoning'
+import { openExternalUrl } from '@/lib/desktop'
 import { useAuthStore } from '@/stores/auth'
 
 type AuthorizationStatus = 'pending' | 'success' | 'error' | 'expired' | 'cancelled'
@@ -24,6 +27,8 @@ interface CodexModelsResponse {
   source: 'account' | 'catalog' | 'custom'
   warning?: string | null
   selected_model?: string | null
+  reasoning_effort?: ReasoningEffortLevel | null
+  effective_reasoning_effort?: ReasoningEffortLevel | null
   is_default: boolean
   connected: boolean
 }
@@ -32,6 +37,7 @@ interface ApplyModelResponse {
   applied: boolean
   is_default: boolean
   selected_model: string
+  reasoning_effort?: ReasoningEffortLevel | null
 }
 
 const props = defineProps<{
@@ -64,6 +70,7 @@ const authorizationRequestError = ref('')
 const modelInfo = ref<CodexModelsResponse | null>(null)
 const selectedModel = ref('')
 const customModelId = ref('')
+const selectedReasoningEffort = ref<ReasoningEffortLevel>('high')
 const loadingModels = ref(false)
 const modelError = ref('')
 const savingModel = ref(false)
@@ -85,6 +92,21 @@ const safeVerificationHref = computed(() => {
     return null
   }
 })
+
+async function openVerificationPage() {
+  if (!safeVerificationHref.value)
+    return
+
+  authorizationRequestError.value = ''
+  try {
+    await openExternalUrl(safeVerificationHref.value)
+  }
+  catch (err) {
+    authorizationRequestError.value = err instanceof Error
+      ? err.message
+      : 'Could not open the verification page in your browser.'
+  }
+}
 
 const selectedModelId = computed(() => customModelId.value.trim() || selectedModel.value.trim())
 const mustChooseDefault = computed(() => Boolean(modelInfo.value && !modelInfo.value.is_default))
@@ -425,6 +447,8 @@ async function fetchModels() {
       selectedModel.value = ''
       customModelId.value = currentModel
     }
+    const currentEffort = response.reasoning_effort ?? response.effective_reasoning_effort ?? 'high'
+    selectedReasoningEffort.value = currentEffort
     useAsDefault.value = false
   }
   catch {
@@ -452,15 +476,20 @@ async function applySelectedModel() {
       body: JSON.stringify({
         model: selectedModelId.value,
         use_as_default: useAsDefault.value,
+        reasoning_effort: selectedReasoningEffort.value,
       }),
     })
     if (!response.applied) {
       modelError.value = 'The selected Codex model was not applied. Try again.'
       return
     }
+    const appliedEffort = response.reasoning_effort ?? selectedReasoningEffort.value
+    selectedReasoningEffort.value = appliedEffort
     modelInfo.value = {
       ...modelInfo.value,
       selected_model: response.selected_model,
+      reasoning_effort: appliedEffort,
+      effective_reasoning_effort: appliedEffort,
       is_default: response.is_default,
       connected: true,
     }
@@ -577,7 +606,13 @@ onBeforeUnmount(() => {
           </div>
           <p v-if="safeVerificationHref" class="text-sm text-muted-foreground">
             Open
-            <a :href="safeVerificationHref" target="_blank" rel="noopener noreferrer" class="font-medium text-primary underline underline-offset-4">
+            <a
+              :href="safeVerificationHref"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-medium text-primary underline underline-offset-4"
+              @click.prevent="openVerificationPage"
+            >
               the ChatGPT verification page
             </a>
             and enter this code:
@@ -704,14 +739,30 @@ onBeforeUnmount(() => {
             >
           </div>
 
+          <div>
+            <label for="codex-reasoning-effort" class="mb-1.5 block text-sm font-medium">Default reasoning effort</label>
+            <ReasoningEffortSelect
+              id="codex-reasoning-effort"
+              v-model="selectedReasoningEffort"
+              :include-default="false"
+              :compact="false"
+              aria-label="Default reasoning effort"
+            />
+            <p class="mt-1 text-xs text-muted-foreground">
+              Sets the default reasoning depth for new Chat and Planner runs (automatically clamped for models with narrower supported ranges).
+            </p>
+          </div>
+
           <p v-if="modelInfo.is_default" class="text-xs text-muted-foreground">
             Codex is the current default provider. Applying updates its default model.
           </p>
           <label v-else class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border/60 bg-card/20 p-3 text-sm">
-            <input v-model="useAsDefault" type="checkbox" class="mt-0.5 accent-primary">
+            <input v-model="useAsDefault" type="checkbox" class="mt-0.5 size-4 shrink-0">
             <span>
-              <span class="block font-medium">Use Codex as default</span>
-              <span class="mt-0.5 block text-xs text-muted-foreground">This changes the global default provider and model.</span>
+              <span class="block font-medium">Use Codex as default inference provider</span>
+              <span class="mt-0.5 block text-xs text-muted-foreground">
+                Routes new chats and Planner runs through your connected ChatGPT/Codex subscription with the model selected above, replacing your current default provider (such as an OpenAI API key).
+              </span>
             </span>
           </label>
 

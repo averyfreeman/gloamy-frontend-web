@@ -6,14 +6,18 @@ import { SSEClient } from '@/lib/sse'
 import { useAuthStore } from '@/stores/auth'
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error'
+type LogOrigin = 'daemon' | 'runtime_trace' | 'live'
+type OriginFilter = 'all' | LogOrigin
 
 interface LogEntry {
   id: string
   timestamp: Date
   level: LogLevel
   source: string
+  origin: LogOrigin
   message: string
   type: string
+  details?: unknown
 }
 
 type RawLog = Record<string, unknown>
@@ -24,6 +28,9 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const searchQuery = ref('')
 const activeLevel = ref<'All' | LogLevel>('All')
+const activeOrigin = ref<OriginFilter>('all')
+const expandedId = ref<string | null>(null)
+const copiedState = ref<'idle' | 'all' | 'entry'>('idle')
 const paused = ref(false)
 const connected = ref(false)
 const autoScroll = ref(true)
@@ -32,11 +39,22 @@ const containerRef = ref<HTMLElement | null>(null)
 const maxEntries = 500
 let logCounter = 0
 let sseClient: SSEClient | null = null
+let copiedResetTimer: ReturnType<typeof setTimeout> | null = null
 
 const levels: Array<'All' | LogLevel> = ['All', 'debug', 'info', 'warn', 'error']
+const origins: Array<{ id: OriginFilter, label: string }> = [
+  { id: 'all', label: 'All Sources' },
+  { id: 'daemon', label: 'Daemon' },
+  { id: 'runtime_trace', label: 'Runtime Trace' },
+  { id: 'live', label: 'Live Stream' },
+]
 
 const filteredLogs = computed(() => {
   let result = logs.value
+
+  if (activeOrigin.value !== 'all') {
+    result = result.filter(log => log.origin === activeOrigin.value)
+  }
 
   if (activeLevel.value !== 'All') {
     result = result.filter(log => log.level === activeLevel.value)
@@ -44,11 +62,14 @@ const filteredLogs = computed(() => {
 
   const query = searchQuery.value.trim().toLowerCase()
   if (query) {
-    result = result.filter(log =>
-      log.message.toLowerCase().includes(query)
-      || log.source.toLowerCase().includes(query)
-      || log.type.toLowerCase().includes(query),
-    )
+    result = result.filter((log) => {
+      const detailsText = log.details !== undefined ? stringifyValue(log.details).toLowerCase() : ''
+      return log.message.toLowerCase().includes(query)
+        || log.source.toLowerCase().includes(query)
+        || log.type.toLowerCase().includes(query)
+        || log.origin.toLowerCase().includes(query)
+        || detailsText.includes(query)
+    })
   }
 
   return result
@@ -56,8 +77,24 @@ const filteredLogs = computed(() => {
 
 const levelCounts = computed(() => {
   const counts: Record<LogLevel, number> = { debug: 0, info: 0, warn: 0, error: 0 }
-  for (const log of logs.value) {
+  const sourcePool = activeOrigin.value === 'all'
+    ? logs.value
+    : logs.value.filter(log => log.origin === activeOrigin.value)
+  for (const log of sourcePool) {
     counts[log.level]++
+  }
+  return counts
+})
+
+const originCounts = computed(() => {
+  const counts: Record<OriginFilter, number> = {
+    all: logs.value.length,
+    daemon: 0,
+    runtime_trace: 0,
+    live: 0,
+  }
+  for (const log of logs.value) {
+    counts[log.origin]++
   }
   return counts
 })
@@ -87,9 +124,18 @@ function stringifyValue(value: unknown): string {
   }
 }
 
+function formatPrettyJson(value: unknown): string {
+  try {
+    return JSON.stringify(value, null, 2)
+  }
+  catch {
+    return stringifyValue(value)
+  }
+}
+
 function normalizeLevel(value: unknown): LogLevel {
   const normalized = asText(value)?.toLowerCase()
-  if (normalized === 'debug') {
+  if (normalized === 'debug' || normalized === 'trace') {
     return 'debug'
   }
   if (normalized === 'warn' || normalized === 'warning') {
@@ -99,6 +145,24 @@ function normalizeLevel(value: unknown): LogLevel {
     return 'error'
   }
   return 'info'
+}
+
+function normalizeOrigin(raw: RawLog): LogOrigin {
+  const explicit = asText(raw.origin)?.toLowerCase()
+  if (explicit === 'runtime_trace' || explicit === 'trace') {
+    return 'runtime_trace'
+  }
+  if (explicit === 'live' || explicit === 'sse') {
+    return 'live'
+  }
+  if (explicit === 'daemon') {
+    return 'daemon'
+  }
+  const source = asText(raw.source)?.toLowerCase() ?? ''
+  if (source === 'runtime_trace') {
+    return 'runtime_trace'
+  }
+  return 'daemon'
 }
 
 function levelFromEvent(event: SSEEvent): LogLevel {
@@ -144,6 +208,12 @@ function messageFromEvent(event: SSEEvent): string {
   return details.join(' | ')
 }
 
+function detailsFromEvent(event: SSEEvent): Record<string, unknown> | undefined {
+  const entries = Object.entries(event)
+    .filter(([key]) => !['type', 'timestamp', 'message'].includes(key))
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+}
+
 function appendLog(entry: LogEntry) {
   logs.value = [...logs.value, entry].slice(-maxEntries)
 
@@ -171,8 +241,10 @@ function appendSseEvent(event: SSEEvent) {
     timestamp: Number.isNaN(timestamp.getTime()) ? new Date() : timestamp,
     level: levelFromEvent(event),
     source: sourceFromEvent(event),
+    origin: 'live',
     message: messageFromEvent(event),
     type: String(event.type ?? 'event'),
+    details: detailsFromEvent(event),
   })
 }
 
@@ -185,8 +257,10 @@ function mapRawLog(log: RawLog, index: number): LogEntry {
     timestamp: Number.isNaN(timestamp.getTime()) ? new Date() : timestamp,
     level: normalizeLevel(log.level),
     source: asText(log.source) ?? asText(log.module) ?? 'system',
+    origin: normalizeOrigin(log),
     message: asText(log.message) ?? asText(log.msg) ?? stringifyValue(log),
     type: asText(log.type) ?? 'log',
+    details: log.details !== undefined && log.details !== null ? log.details : undefined,
   }
 }
 
@@ -213,7 +287,7 @@ async function fetchSnapshot(showLoading = true) {
   error.value = null
 
   try {
-    const response = await auth.fetchWithAuth('/api/logs')
+    const response = await auth.fetchWithAuth(`/api/logs?limit=${maxEntries}`)
     const rawLogs = normalizeLogsResponse(response)
     logs.value = rawLogs.map(mapRawLog).slice(-maxEntries)
   }
@@ -243,20 +317,12 @@ function connectSse() {
 
   sseClient.onConnect = () => {
     connected.value = true
-    error.value = null
   }
 
   sseClient.onError = (err) => {
     connected.value = false
-
-    if (err instanceof Error) {
-      error.value = err.message
-      if (err.message.includes('401')) {
-        sseClient?.disconnect()
-      }
-    }
-    else {
-      error.value = 'Event stream disconnected'
+    if (err instanceof Error && err.message.includes('401')) {
+      sseClient?.disconnect()
     }
   }
 
@@ -269,10 +335,84 @@ function connectSse() {
 
 function clearLogs() {
   logs.value = []
+  expandedId.value = null
 }
 
 function togglePause() {
   paused.value = !paused.value
+}
+
+function toggleExpand(id: string) {
+  expandedId.value = expandedId.value === id ? null : id
+}
+
+function formatEntryLine(log: LogEntry): string {
+  const base = `${log.timestamp.toISOString()} [${log.level.toUpperCase()}] [${log.origin}/${log.source}] (${log.type}) ${log.message}`
+  if (log.details !== undefined) {
+    return `${base} ${stringifyValue(log.details)}`
+  }
+  return base
+}
+
+function markCopied(kind: 'all' | 'entry') {
+  copiedState.value = kind
+  if (copiedResetTimer) {
+    clearTimeout(copiedResetTimer)
+  }
+  copiedResetTimer = setTimeout(() => {
+    copiedState.value = 'idle'
+    copiedResetTimer = null
+  }, 1800)
+}
+
+async function copyFilteredLogs() {
+  if (filteredLogs.value.length === 0) {
+    return
+  }
+  const text = filteredLogs.value.map(formatEntryLine).join('\n')
+  try {
+    await navigator.clipboard.writeText(text)
+    markCopied('all')
+  }
+  catch {
+    error.value = 'Clipboard copy was blocked by the browser.'
+  }
+}
+
+async function copySingleEntry(log: LogEntry) {
+  try {
+    await navigator.clipboard.writeText(formatEntryLine(log))
+    markCopied('entry')
+  }
+  catch {
+    error.value = 'Clipboard copy was blocked by the browser.'
+  }
+}
+
+function exportFilteredJsonl() {
+  if (filteredLogs.value.length === 0) {
+    return
+  }
+  const lines = filteredLogs.value.map(log => JSON.stringify({
+    id: log.id,
+    timestamp: log.timestamp.toISOString(),
+    level: log.level,
+    origin: log.origin,
+    source: log.source,
+    type: log.type,
+    message: log.message,
+    ...(log.details !== undefined ? { details: log.details } : {}),
+  }))
+  const blob = new Blob([`${lines.join('\n')}\n`], { type: 'application/x-ndjson' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  const stamp = new Date().toISOString().slice(0, 10)
+  link.href = url
+  link.download = `owly-logs-${stamp}.jsonl`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
 }
 
 function formatTimestamp(date: Date): string {
@@ -293,7 +433,27 @@ function formatLevelLabel(level: string): string {
   if (level === 'All') {
     return 'All'
   }
-  return level.charAt(0).toUpperCase() + level.slice(1)
+  return level.toUpperCase()
+}
+
+function originLabel(origin: LogOrigin): string {
+  if (origin === 'runtime_trace') {
+    return 'Trace'
+  }
+  if (origin === 'live') {
+    return 'Live'
+  }
+  return 'Daemon'
+}
+
+function originBadgeClass(origin: LogOrigin): string {
+  if (origin === 'runtime_trace') {
+    return 'bg-sky-500/15 text-sky-300 border-sky-400/30'
+  }
+  if (origin === 'live') {
+    return 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+  }
+  return 'bg-muted/60 text-muted-foreground border-border/50'
 }
 
 function levelIcon(level: LogLevel): string {
@@ -314,12 +474,12 @@ function levelColor(level: LogLevel): string {
     return 'text-slate-400'
   }
   if (level === 'info') {
-    return 'text-blue-500'
+    return 'text-sky-400'
   }
   if (level === 'warn') {
-    return 'text-amber-500'
+    return 'text-amber-400'
   }
-  return 'text-red-500'
+  return 'text-red-400'
 }
 
 function handleScroll() {
@@ -338,6 +498,10 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  if (copiedResetTimer) {
+    clearTimeout(copiedResetTimer)
+    copiedResetTimer = null
+  }
   sseClient?.disconnect()
   sseClient = null
 })
@@ -345,25 +509,49 @@ onUnmounted(() => {
 
 <template>
   <div class="h-full flex flex-col overflow-hidden bg-background text-[15px]">
-    <div class="flex-shrink-0 px-6 pt-6 pb-4 border-b border-border/30 space-y-4">
-      <div class="flex items-center justify-between gap-4">
-        <div class="relative flex-1 max-w-md">
+    <div class="flex-shrink-0 px-6 pt-5 pb-4 border-b border-border/40 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="relative flex-1 min-w-[220px] max-w-md">
           <Icon icon="hugeicons:search-01" class="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Search logs..."
-            class="w-full pl-10 pr-4 py-2 text-[13px] bg-transparent focus:outline-none text-foreground placeholder:text-muted-foreground"
+            placeholder="Search daemon logs, trace events, payloads..."
+            class="w-full pl-10 pr-4 py-2 text-[13px] rounded-xl bg-card/50 border border-border/50 focus:outline-none focus:border-sky-400/60 text-foreground placeholder:text-muted-foreground"
           >
         </div>
 
-        <div class="flex items-center gap-2">
-          <span class="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
-            <span class="size-2 rounded-full" :class="connected ? 'bg-emerald-500' : 'bg-red-500'" />
-            {{ connected ? 'Connected' : 'Disconnected' }}
+        <div class="flex flex-wrap items-center gap-2">
+          <span
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] border border-border/40 text-muted-foreground"
+            :title="connected ? 'Receiving live SSE stream events' : 'Showing local daemon & runtime trace log files'"
+          >
+            <span class="size-2 rounded-full" :class="connected ? 'bg-emerald-500' : 'bg-slate-500'" />
+            {{ connected ? 'Live Stream' : 'Local Files' }}
           </span>
 
           <button
+            type="button"
+            class="px-3 py-1.5 text-[12px] font-medium rounded-xl border border-border/60 hover:bg-card/60 transition-colors disabled:opacity-40"
+            :disabled="filteredLogs.length === 0"
+            data-testid="copy-logs-btn"
+            @click="copyFilteredLogs"
+          >
+            {{ copiedState === 'all' ? 'Copied' : 'Copy logs' }}
+          </button>
+
+          <button
+            type="button"
+            class="px-3 py-1.5 text-[12px] font-medium rounded-xl border border-border/60 hover:bg-card/60 transition-colors disabled:opacity-40"
+            :disabled="filteredLogs.length === 0"
+            data-testid="export-logs-btn"
+            @click="exportFilteredJsonl"
+          >
+            Export JSONL
+          </button>
+
+          <button
+            type="button"
             class="px-3 py-1.5 text-[12px] font-medium rounded-xl transition-colors"
             :class="paused ? 'text-foreground border border-border/60' : 'text-primary border border-primary/30'"
             @click="togglePause"
@@ -372,6 +560,7 @@ onUnmounted(() => {
           </button>
 
           <button
+            type="button"
             class="px-3 py-1.5 text-[12px] font-medium rounded-xl border border-border/60 hover:bg-card/60 transition-colors"
             @click="fetchSnapshot()"
           >
@@ -379,6 +568,7 @@ onUnmounted(() => {
           </button>
 
           <button
+            type="button"
             class="px-3 py-1.5 text-[12px] font-medium rounded-xl border border-border/60 hover:bg-card/60 transition-colors"
             @click="clearLogs"
           >
@@ -387,20 +577,41 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="flex items-center gap-1">
-        <button
-          v-for="level in levels"
-          :key="level"
-          class="px-3 py-1.5 text-[12px] font-medium rounded-xl whitespace-nowrap transition-colors flex items-center gap-1.5"
-          :class="activeLevel === level
-            ? 'text-foreground'
-            : 'text-muted-foreground hover:text-foreground'"
-          @click="activeLevel = level"
-        >
-          <Icon v-if="level !== 'All'" :icon="levelIcon(level)" class="size-3.5" />
-          {{ formatLevelLabel(level) }}
-          <span v-if="level !== 'All'" class="text-[10px] opacity-70">({{ levelCounts[level] }})</span>
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by log level">
+          <button
+            v-for="level in levels"
+            :key="level"
+            type="button"
+            class="px-3 py-1 text-[12px] font-medium rounded-lg whitespace-nowrap transition-colors flex items-center gap-1.5 border"
+            :class="activeLevel === level
+              ? 'bg-sky-500/15 text-sky-300 border-sky-400/40'
+              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card/50'"
+            :data-testid="`level-filter-${level.toLowerCase()}`"
+            @click="activeLevel = level"
+          >
+            <Icon v-if="level !== 'All'" :icon="levelIcon(level)" class="size-3.5" :class="levelColor(level)" />
+            {{ formatLevelLabel(level) }}
+            <span v-if="level !== 'All'" class="text-[10px] opacity-75">({{ levelCounts[level] }})</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by log source">
+          <button
+            v-for="origin in origins"
+            :key="origin.id"
+            type="button"
+            class="px-2.5 py-1 text-[12px] font-medium rounded-lg whitespace-nowrap transition-colors flex items-center gap-1.5 border"
+            :class="activeOrigin === origin.id
+              ? 'bg-card text-foreground border-border/80'
+              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-card/50'"
+            :data-testid="`source-filter-${origin.id}`"
+            @click="activeOrigin = origin.id"
+          >
+            {{ origin.label }}
+            <span class="text-[10px] opacity-75">({{ originCounts[origin.id] }})</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -418,20 +629,23 @@ onUnmounted(() => {
       class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4"
       @scroll="handleScroll"
     >
-      <div v-if="error" class="mb-4 px-3 py-2 text-[12px] text-amber-500 flex items-center gap-2">
-        <Icon icon="hugeicons:alert-01" class="size-4" />
+      <div v-if="error" class="mb-4 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[12px] text-amber-400 flex items-center gap-2">
+        <Icon icon="hugeicons:alert-01" class="size-4 shrink-0" />
         <span>{{ error }}</span>
       </div>
 
-      <div v-if="filteredLogs.length === 0" class="flex flex-col items-center justify-center py-16">
+      <div v-if="filteredLogs.length === 0" class="flex flex-col items-center justify-center py-16 text-center">
         <Icon icon="hugeicons:scroll" class="size-12 text-muted-foreground/30 mb-3" />
         <p class="text-muted-foreground text-[13px]">
-          {{ paused ? 'Stream is paused.' : 'No logs found' }}
+          {{ paused ? 'Stream is paused.' : 'No logs match the active filters.' }}
+        </p>
+        <p class="text-muted-foreground/70 text-[12px] mt-1">
+          Local daemon logs (~/.owly/logs/daemon.log) and runtime traces (~/.owly/logs/runtime_trace.jsonl) appear here automatically.
         </p>
       </div>
 
       <div v-else class="max-w-full overflow-x-auto" role="region" aria-label="Log entries" tabindex="0">
-        <div class="grid min-w-[620px] grid-cols-[110px_70px_120px_120px_1fr] gap-4 px-4 py-3 text-[12px] font-medium text-muted-foreground border-b border-border/30">
+        <div class="grid min-w-[700px] grid-cols-[118px_68px_138px_138px_1fr] gap-4 px-4 py-2.5 text-[12px] font-medium text-muted-foreground border-b border-border/40">
           <div>Time</div>
           <div>Level</div>
           <div>Source</div>
@@ -442,30 +656,68 @@ onUnmounted(() => {
         <div
           v-for="log in filteredLogs"
           :key="log.id"
-          class="grid min-w-[620px] grid-cols-[110px_70px_120px_120px_1fr] gap-4 px-4 py-2.5 items-center text-[13px] border-b border-border/20 last:border-b-0"
+          class="border-b border-border/20 last:border-b-0"
+          data-testid="log-entry-row"
         >
-          <div class="text-muted-foreground text-[11px] font-mono">
-            <span class="text-muted-foreground/60 mr-1">{{ formatDate(log.timestamp) }}</span>
-            {{ formatTimestamp(log.timestamp) }}
-          </div>
+          <button
+            type="button"
+            class="w-full text-left grid min-w-[700px] grid-cols-[118px_68px_138px_138px_1fr] gap-4 px-4 py-2.5 items-center text-[13px] hover:bg-card/40 transition-colors"
+            :aria-expanded="expandedId === log.id"
+            @click="toggleExpand(log.id)"
+          >
+            <div class="text-muted-foreground text-[11px] font-mono">
+              <span class="text-muted-foreground/60 mr-1">{{ formatDate(log.timestamp) }}</span>
+              {{ formatTimestamp(log.timestamp) }}
+            </div>
 
-          <div>
-            <span class="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide" :class="levelColor(log.level)">
-              <Icon :icon="levelIcon(log.level)" class="size-3" />
-              {{ log.level }}
-            </span>
-          </div>
+            <div>
+              <span class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide" :class="levelColor(log.level)">
+                <Icon :icon="levelIcon(log.level)" class="size-3" />
+                {{ log.level }}
+              </span>
+            </div>
 
-          <div class="text-muted-foreground text-[12px] truncate" :title="log.source">
-            {{ log.source }}
-          </div>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span
+                class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border shrink-0"
+                :class="originBadgeClass(log.origin)"
+              >
+                {{ originLabel(log.origin) }}
+              </span>
+              <span class="text-muted-foreground text-[12px] truncate" :title="log.source">
+                {{ log.source }}
+              </span>
+            </div>
 
-          <div class="text-muted-foreground text-[12px] truncate" :title="log.type">
-            {{ log.type }}
-          </div>
+            <div class="text-muted-foreground text-[12px] font-mono truncate" :title="log.type">
+              {{ log.type }}
+            </div>
 
-          <div class="text-foreground font-mono text-[12px] truncate" :title="log.message">
-            {{ log.message }}
+            <div class="text-foreground font-mono text-[12px] truncate" :title="log.message">
+              {{ log.message }}
+            </div>
+          </button>
+
+          <div
+            v-if="expandedId === log.id"
+            class="px-4 pb-3 pt-1 bg-card/30 border-t border-border/20 space-y-2"
+            data-testid="log-entry-details"
+          >
+            <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span class="font-mono">{{ log.timestamp.toISOString() }} · {{ log.origin }}/{{ log.source }} · {{ log.type }}</span>
+              <button
+                type="button"
+                class="px-2 py-0.5 rounded border border-border/60 hover:bg-card text-foreground text-[11px]"
+                @click.stop="copySingleEntry(log)"
+              >
+                {{ copiedState === 'entry' ? 'Copied' : 'Copy entry' }}
+              </button>
+            </div>
+            <pre class="text-[12px] font-mono text-foreground whitespace-pre-wrap break-all select-text">{{ log.message }}</pre>
+            <pre
+              v-if="log.details !== undefined"
+              class="text-[11px] font-mono text-sky-200/90 bg-background/80 border border-border/40 rounded-lg p-2.5 overflow-x-auto select-text"
+            >{{ formatPrettyJson(log.details) }}</pre>
           </div>
         </div>
       </div>

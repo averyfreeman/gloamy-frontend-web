@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref } from 'vue'
+import CodexUsagePanel from '@/components/providers/CodexUsagePanel.vue'
 import { useAuthStore } from '@/stores/auth'
 import type {
   CostConfigSummary,
@@ -189,6 +190,8 @@ onMounted(() => {
       <div v-if="notice" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-[13px] text-emerald-600 dark:text-emerald-400">
         {{ notice }}
       </div>
+
+      <CodexUsagePanel />
 
       <div v-if="loading && !cost" class="flex items-center justify-center py-16">
         <Icon icon="hugeicons:loading-03" class="size-6 animate-spin text-muted-foreground" />

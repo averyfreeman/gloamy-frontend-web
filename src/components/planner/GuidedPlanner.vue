@@ -1,18 +1,26 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Icon } from '@iconify/vue'
+import ReasoningEffortSelect from '@/components/ReasoningEffortSelect.vue'
+import type { ReasoningEffortLevel } from '@/lib/reasoning'
 import WorkProductResults from './WorkProductResults.vue'
 import {
   formatRoleLabel,
+  MANUAL_ROLE_OPTIONS,
   type BucketId,
   type ChainStepSpec,
   type ExecutedChainStep,
   type TriageResponse,
   type WorkProductManifest,
 } from '@/lib/triage'
+import type { GuidedStep } from '@/stores/planner'
 
 const props = defineProps<{
   rawPrompt: string
+  roleMode: string
+  reasoningEffort: ReasoningEffortLevel | ''
+  step: GuidedStep
+  triageRevision: number
   triage: TriageResponse | null
   isTriaging: boolean
   triageError: string | null
@@ -24,7 +32,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:rawPrompt': [val: string]
+  'update:roleMode': [role: string]
+  'update:reasoningEffort': [effort: ReasoningEffortLevel | '']
+  'update:step': [step: GuidedStep]
   analyzePrompt: []
+  editManually: []
+  rerunWithRole: [role: string]
   setFocus: [bucketId: BucketId]
   toggleCut: [cutId: string]
   moveStep: [fromIdx: number, toIdx: number]
@@ -37,32 +50,38 @@ const emit = defineEmits<{
   resetAll: []
 }>()
 
-const step = ref<1 | 2 | 3 | 4>(1)
 const expandedStepIds = ref<string[]>([])
 const expandedResultIds = ref<string[]>([])
 const dragFromIndex = ref<number | null>(null)
 const dragOverIndex = ref<number | null>(null)
 
-watch(() => props.triage, (next) => {
-  if (next && step.value === 1 && !props.executedSteps.length) {
+function setStep(next: GuidedStep) {
+  emit('update:step', next)
+}
+
+watch(() => props.triageRevision, () => {
+  const next = props.triage
+  if (!next)
+    return
+  if (props.step === 1) {
     if (next.tier === 'auto_run') {
+      setStep(3)
       emit('trimAndRunFirst')
-      step.value = 3
     }
     else {
-      step.value = 2
+      setStep(2)
     }
   }
 })
 
 watch(() => props.executedSteps.length, (len) => {
-  if (len > 0 && step.value < 3) {
-    step.value = 3
+  if (len > 0 && props.step < 3) {
+    setStep(3)
   }
 })
 
 watch(() => props.workProduct, (manifest) => {
-  if (manifest && step.value === 3 && !props.isRunningChain) {
+  if (manifest && props.step === 3 && !props.isRunningChain) {
     // Results are ready; user can click "See Results →"
   }
 })
@@ -99,12 +118,27 @@ function toggleResultPrompt(id: string) {
 
 function handleSeeResults() {
   emit('openResults')
-  step.value = 4
+  setStep(4)
 }
 
 function handleStartNew() {
   emit('resetAll')
-  step.value = 1
+  setStep(1)
+}
+
+function handleEditManually() {
+  emit('editManually')
+  setStep(1)
+}
+
+function handleManualRoleSelect(event: Event, rerunImmediately: boolean) {
+  const value = (event.target as HTMLSelectElement).value || 'any'
+  if (rerunImmediately) {
+    emit('rerunWithRole', value)
+  }
+  else {
+    emit('update:roleMode', value)
+  }
 }
 
 function onDragStart(idx: number, e: DragEvent) {
@@ -150,7 +184,7 @@ function onDragEnd() {
             : step > item.n
               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
               : 'bg-muted text-muted-foreground hover:text-foreground'"
-          @click="step = item.n"
+          @click="setStep(item.n)"
         >
           <span>{{ step > item.n ? '✓' : item.n }}</span>
           <span>{{ item.label }}</span>
@@ -192,15 +226,36 @@ function onDragEnd() {
         @input="emit('update:rawPrompt', ($event.target as HTMLTextAreaElement).value)"
       />
 
-      <div class="flex justify-end pt-1">
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <select
+            :value="roleMode"
+            aria-label="Manually select role"
+            class="h-9 rounded-xl border border-border bg-background px-3 text-xs font-medium text-foreground outline-none focus:border-primary"
+            @change="handleManualRoleSelect($event, false)"
+          >
+            <option value="any">Manually select role</option>
+            <option v-for="opt in MANUAL_ROLE_OPTIONS" :key="opt.id" :value="opt.id">
+              {{ opt.label }}
+            </option>
+          </select>
+
+          <ReasoningEffortSelect
+            :model-value="reasoningEffort"
+            aria-label="Planner reasoning effort"
+            @update:model-value="emit('update:reasoningEffort', $event)"
+          />
+        </div>
+
         <button
           type="button"
+          data-testid="planner-send-prompt"
           class="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-40"
           :disabled="!rawPrompt.trim() || isTriaging"
           @click="emit('analyzePrompt')"
         >
           <Icon v-if="isTriaging" icon="hugeicons:loading-03" class="size-4 animate-spin" />
-          <span>{{ isTriaging ? 'Analyzing request…' : 'Continue →' }}</span>
+          <span>{{ isTriaging ? 'Analyzing request…' : 'Send Prompt →' }}</span>
         </button>
       </div>
     </div>
@@ -208,9 +263,22 @@ function onDragEnd() {
     <!-- STEP 2: SEPARATE INTO DISCRETE STEPS -->
     <div v-else-if="step === 2 && triage" class="rounded-3xl border border-border bg-card p-6 sm:p-8 space-y-6 shadow-sm">
       <div class="space-y-2">
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-          Separate into discrete steps
-        </span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+            Separate into discrete steps
+          </span>
+          <select
+            :value="roleMode"
+            aria-label="Manually select role"
+            class="rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground outline-none focus:border-primary"
+            @change="handleManualRoleSelect($event, true)"
+          >
+            <option value="any">Manually select role</option>
+            <option v-for="opt in MANUAL_ROLE_OPTIONS" :key="opt.id" :value="opt.id">
+              {{ opt.label }}
+            </option>
+          </select>
+        </div>
         <h2 class="text-lg font-semibold leading-snug">{{ triage.headline }}</h2>
         <p class="text-sm text-muted-foreground leading-relaxed">{{ triage.subheadline }}</p>
       </div>
@@ -221,7 +289,7 @@ function onDragEnd() {
           <button
             type="button"
             class="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted transition-colors"
-            @click="step = 1"
+            @click="handleEditManually"
           >
             <span>← Edit Manually</span>
           </button>
@@ -292,7 +360,7 @@ function onDragEnd() {
                 </span>
                 <input
                   type="checkbox"
-                  class="accent-primary size-4 cursor-pointer"
+                  class="size-4 cursor-pointer"
                   :checked="chStep.enabled"
                   @change="emit('toggleStep', chStep.id)"
                 >
@@ -509,17 +577,31 @@ function onDragEnd() {
             </div>
           </div>
 
-          <button
-            type="button"
-            class="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
-            @click="toggleResultPrompt(res.stepId)"
-          >
-            <Icon
-              :icon="expandedResultIds.includes(res.stepId) ? 'hugeicons:arrow-down-01' : 'hugeicons:arrow-right-01'"
-              class="size-3.5"
-            />
-            <span>View sent prompt &amp; abilities</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+              @click="toggleResultPrompt(res.stepId)"
+            >
+              <Icon
+                :icon="expandedResultIds.includes(res.stepId) ? 'hugeicons:arrow-down-01' : 'hugeicons:arrow-right-01'"
+                class="size-3.5"
+              />
+              <span>View sent prompt &amp; abilities</span>
+            </button>
+
+            <select
+              :value="roleMode"
+              aria-label="Manually select role"
+              class="rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground outline-none focus:border-primary"
+              @change="handleManualRoleSelect($event, true)"
+            >
+              <option value="any">Manually select role</option>
+              <option v-for="opt in MANUAL_ROLE_OPTIONS" :key="opt.id" :value="opt.id">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
         </div>
 
         <div
@@ -564,7 +646,7 @@ function onDragEnd() {
     <WorkProductResults
       v-else-if="step === 4 && workProduct"
       :manifest="workProduct"
-      @back-to-action="step = 3"
+      @back-to-action="setStep(3)"
       @new-request="handleStartNew"
     />
   </div>

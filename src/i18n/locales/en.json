@@ -74,6 +74,7 @@
     "recoveryAction": "Pairing recovery",
     "recoveryHelp": "Request a single-use pairing code without changing existing paired devices.",
     "requestPairingCode": "Request one-time pairing code",
+    "copyCode": "Copy code",
     "recoveryReady": "One-time pairing code is ready. Enter it to finish pairing.",
     "recoveryUnavailable": "Could not request a local pairing code.",
     "codeCopied": "Pairing code copied.",

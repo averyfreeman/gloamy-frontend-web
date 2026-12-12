@@ -1,13 +1,18 @@
 import { apiFetch } from './api'
+import type { ReasoningEffortLevel } from './reasoning'
 
 export type TriageTier = 'auto_run' | 'auto_split' | 'overload_trim_required'
 export type AudienceScope = 'internal' | 'external'
 export type BucketId =
-  | 'engineering_code'
-  | 'business_ops'
-  | 'financials'
-  | 'legal_compliance'
-  | 'marketing_gtm'
+  | 'strategy-operations'
+  | 'finance'
+  | 'people-productivity'
+  | 'product-delivery'
+  | 'engineering-analytics'
+  | 'research-industry'
+  | 'marketing-sales'
+  | 'legal-quality'
+  | 'documents-presentation'
 
 export interface AttachedSkillRef {
   id: string
@@ -167,17 +172,55 @@ export interface ExecutedChainStep {
   errorMessage?: string
 }
 
+export interface ManualRoleOption {
+  id: BucketId
+  label: string
+}
+
+/**
+ * Canonical 9 skill profiles matching `owly-backend/src/skills/domain_profiles.json`
+ * and `Settings -> Agent -> Skill profiles` 1:1.
+ */
+export const MANUAL_ROLE_OPTIONS: ManualRoleOption[] = [
+  { id: 'strategy-operations', label: 'Strategy Operations' },
+  { id: 'finance', label: 'Finance' },
+  { id: 'people-productivity', label: 'People Productivity' },
+  { id: 'product-delivery', label: 'Product Delivery' },
+  { id: 'engineering-analytics', label: 'Engineering Analytics' },
+  { id: 'research-industry', label: 'Research Industry' },
+  { id: 'marketing-sales', label: 'Marketing Sales' },
+  { id: 'legal-quality', label: 'Legal Quality' },
+  { id: 'documents-presentation', label: 'Documents Presentation' },
+]
+
+export const LEGACY_ROLE_ALIASES: Record<string, BucketId> = {
+  'engineering-lead': 'engineering-analytics',
+  engineering_code: 'engineering-analytics',
+  'operations-manager': 'strategy-operations',
+  business_ops: 'strategy-operations',
+  'finance-lead': 'finance',
+  financials: 'finance',
+  'legal-compliance': 'legal-quality',
+  legal_compliance: 'legal-quality',
+  'marketing-director': 'marketing-sales',
+  marketing_gtm: 'marketing-sales',
+}
+
 export const ROLE_LABELS: Record<string, string> = {
   any: 'Auto (Smart Role)',
-  'operations-manager': 'Operations',
-  'finance-lead': 'Finance',
-  'marketing-director': 'Marketing',
-  'legal-compliance': 'Legal',
-  'engineering-lead': 'Product / Tech',
+  ...Object.fromEntries(MANUAL_ROLE_OPTIONS.map(option => [option.id, option.label])),
+}
+
+export function normalizeRoleMode(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed === 'any')
+    return 'any'
+  return LEGACY_ROLE_ALIASES[trimmed] ?? trimmed
 }
 
 export function formatRoleLabel(roleId: string): string {
-  return ROLE_LABELS[roleId] ?? roleId
+  const normalized = normalizeRoleMode(roleId)
+  return ROLE_LABELS[normalized] ?? roleId
 }
 
 export async function requestPromptTriage(
@@ -192,7 +235,7 @@ export async function requestPromptTriage(
       method: 'POST',
       body: JSON.stringify({
         prompt: req.prompt,
-        role_mode: req.role_mode ?? 'any',
+        role_mode: normalizeRoleMode(req.role_mode ?? 'any'),
         preferred_focus: req.preferred_focus ?? null,
         disabled_cut_ids: req.disabled_cut_ids ?? [],
       }),
@@ -221,6 +264,7 @@ export interface ChatExecutionResult {
   response: string
   model: string
   thread_id: string
+  reasoning_effort?: ReasoningEffortLevel
 }
 
 export async function executePlannerStepChat(
@@ -228,6 +272,7 @@ export async function executePlannerStepChat(
   token: string | null,
   message: string,
   sessionId?: string | null,
+  reasoningEffort?: ReasoningEffortLevel | '' | null,
 ): Promise<ChatExecutionResult> {
   return apiFetch<ChatExecutionResult>(
     baseUrl,
@@ -237,6 +282,7 @@ export async function executePlannerStepChat(
       body: JSON.stringify({
         message,
         ...(sessionId ? { session_id: sessionId } : {}),
+        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
       }),
     },
     token,

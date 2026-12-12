@@ -5,6 +5,7 @@ import { createApp } from 'vue'
 
 import { useSettingsStore } from '@/stores/settings'
 import { useUIStateStore } from '@/stores/uiState'
+import { installDesktopExternalLinkHandler } from '@/lib/desktop'
 import { preloadAllTextFonts } from '@/lib/fonts'
 import App from './App.vue'
 import i18n from './i18n'
@@ -18,6 +19,8 @@ app.use(pinia)
 app.use(router)
 app.use(i18n)
 app.use(MotionPlugin)
+
+installDesktopExternalLinkHandler()
 
 initAppSettings().then(() => {
   router.isReady().then(() => {
